@@ -25,6 +25,11 @@ public class ServerOptions
     /// Search settings (cross-file ripgrep / built-in fallback).
     /// </summary>
     public SearchOptions Search { get; set; } = new();
+
+    /// <summary>
+    /// Symbol index settings (workspace scan / parallelism / file filters).
+    /// </summary>
+    public IndexOptions Index { get; set; } = new();
 }
 
 public class CompletionOptions
@@ -71,4 +76,21 @@ public class SearchOptions
     /// (it processes files sequentially and honours the CancellationToken).
     /// </summary>
     public int TimeoutSeconds { get; set; } = 30;
+}
+
+public class IndexOptions
+{
+    /// <summary>
+    /// Skip files larger than this size (bytes) during index building. Default 512000 (500KB).
+    /// Large files are typically generated/bundled code and not useful for symbol search.
+    /// Set to 0 to disable size filtering.
+    /// </summary>
+    public int MaxFileSizeBytes { get; set; } = 512000;
+
+    /// <summary>
+    /// Maximum degree of parallelism during index building.
+    /// Default: Environment.ProcessorCount.
+    /// Set to 1 for deterministic ordering (debugging).
+    /// </summary>
+    public int MaxParallelism { get; set; } = Environment.ProcessorCount;
 }

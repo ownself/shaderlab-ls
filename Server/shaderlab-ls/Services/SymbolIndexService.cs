@@ -38,7 +38,7 @@ public sealed class SymbolIndexService : ISymbolIndexService
 
     // Matches: [type] [name] [optional array/initializer] ;  — group 2 = name
     private static readonly Regex VariableRegex = new(
-        @"\b(\w+(?:[<>,]\s*\w+)?)\s+(\w+)\s*(?:\[[^\]]*\])?\s*;",
+        @"\b(\w+(?:[<>,]\s*\w+)?)\s+(\w+)\s*(?:\[[^\]]*\])?\s*(?:=[^;]*)?;",
         RegexOptions.Compiled);
 
     // Matches: struct Name  — group 1 = name
@@ -84,6 +84,13 @@ public sealed class SymbolIndexService : ISymbolIndexService
     /// Tracks which files have been indexed (for incremental update removal).
     /// </summary>
     private readonly ConcurrentDictionary<string, byte> _indexedFiles = new();
+
+    /// <summary>
+    /// INDEX.8.4: Reverse mapping from file path → symbol names it contributes.
+    /// Allows O(#symbolsInFile) removal instead of O(totalSymbols) full scan.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, HashSet<string>> _fileToSymbols =
+        new(StringComparer.OrdinalIgnoreCase);
 
     private readonly ILogger<SymbolIndexService> _logger;
     private int _totalSymbolCount;
@@ -168,7 +175,7 @@ public sealed class SymbolIndexService : ISymbolIndexService
         var files = FilePatterns
             .SelectMany(pattern => Directory.EnumerateFiles(
                 workspaceRoot, pattern, SearchOption.AllDirectories))
-            .Where(ShouldIncludeFile)
+            .Where(f => ShouldIncludeFile(f, workspaceRoot))
             .ToList();
 
         if (files.Count == 0)
@@ -178,7 +185,28 @@ public sealed class SymbolIndexService : ISymbolIndexService
             return;
         }
 
-        _logger.LogDebug("SymbolIndex: found {Count} files to index.", files.Count);
+        _logger.LogDebug("SymbolIndex: found {Count} files before size filtering.", files.Count);
+
+        // INDEX.8.2: Skip files larger than the configured threshold
+        // Using default 500KB to avoid parsing generated/bundled code.
+        var maxSize = 512_000; // default, can be made configurable via ServerOptions.Index.MaxFileSizeBytes
+        files = files.Where(f =>
+        {
+            try
+            {
+                var fi = new FileInfo(f);
+                var ok = fi.Length <= maxSize;
+                if (!ok)
+                    _logger.LogDebug("SymbolIndex: skipping large file {File} ({Size} bytes)", f, fi.Length);
+                return ok;
+            }
+            catch
+            {
+                return false;
+            }
+        }).ToList();
+
+        _logger.LogDebug("SymbolIndex: {Count} files after size filtering.", files.Count);
 
         // Parallel parsing: CPU-bound, each file takes <2ms of regex matching
         var parallelOptions = new ParallelOptions
@@ -315,6 +343,12 @@ public sealed class SymbolIndexService : ISymbolIndexService
             _ => new List<SymbolLocation> { location },
             (_, existing) => { existing.Add(location); return existing; });
 
+        // INDEX.8.4: Populate reverse mapping for O(1) removal
+        _fileToSymbols.AddOrUpdate(
+            filePath,
+            _ => new HashSet<string>(StringComparer.OrdinalIgnoreCase) { name },
+            (_, existing) => { existing.Add(name); return existing; });
+
         Interlocked.Increment(ref _totalSymbolCount);
         return true;
     }
@@ -341,33 +375,33 @@ public sealed class SymbolIndexService : ISymbolIndexService
     }
 
     /// <summary>
-    /// Remove all index entries contributed by the given file.
-    /// O(n) in total indexed symbols; acceptable for typical workspace sizes (&lt;10K symbols).
+    /// INDEX.8.4: Remove all index entries for the given file using reverse mapping.
+    /// O(#symbolsInFile) instead of O(totalSymbols) full scan.
     /// </summary>
     private void RemoveFile(string filePath)
     {
         var normalized = filePath.Replace('\\', '/');
-        var removedCount = 0;
 
-        foreach (var kvp in _index)
+        // Fast path: use reverse mapping to only touch affected symbol names
+        if (_fileToSymbols.TryRemove(normalized, out var symbolNames))
         {
-            var before = kvp.Value.Count;
-            kvp.Value.RemoveAll(loc => loc.FilePath == normalized);
-            removedCount += before - kvp.Value.Count;
+            foreach (var name in symbolNames)
+            {
+                if (_index.TryGetValue(name, out var list))
+                {
+                    var removed = list.RemoveAll(loc => loc.FilePath == normalized);
+                    Interlocked.Add(ref _totalSymbolCount, -removed);
 
-            // If the list is now empty, try to remove the key to keep _index clean
-            if (kvp.Value.Count == 0)
-                _index.TryRemove(kvp.Key, out _);
+                    // If the list is now empty, remove the key to keep _index clean
+                    if (list.Count == 0)
+                        _index.TryRemove(name, out _);
+                }
+            }
         }
 
         _indexedFiles.TryRemove(normalized, out _);
-        Interlocked.Add(ref _totalSymbolCount, -removedCount);
 
-        if (removedCount > 0)
-        {
-            _logger.LogDebug("SymbolIndex: removed {Count} entries for '{Path}'",
-                removedCount, filePath);
-        }
+        _logger.LogDebug("SymbolIndex: removed '{Path}' from index", filePath);
     }
 
     // ─── Helpers ────────────────────────────────────────────────────────
@@ -398,12 +432,21 @@ public sealed class SymbolIndexService : ISymbolIndexService
 
     /// <summary>
     /// Determine whether a file should be included in the index scan.
-    /// Excludes files in known non-code directories and non-matching extensions.
+    /// Only checks directory segments within the workspace (excludes parent dirs like system Temp).
     /// </summary>
-    private static bool ShouldIncludeFile(string filePath)
+    private static bool ShouldIncludeFile(string filePath, string workspaceRoot)
     {
-        // Check each path segment against excluded directory names
-        var segments = filePath.Replace('\\', '/').Split('/');
+        var normalizedRoot = workspaceRoot.Replace('\\', '/').TrimEnd('/');
+        var normalizedPath = filePath.Replace('\\', '/');
+
+        // Get the relative path from workspace root
+        if (!normalizedPath.StartsWith(normalizedRoot + "/", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var relative = normalizedPath[(normalizedRoot.Length + 1)..];
+
+        // Only check path segments within the workspace (not parent directories)
+        var segments = relative.Split('/');
         foreach (var segment in segments)
         {
             if (ExcludedDirNames.Contains(segment))

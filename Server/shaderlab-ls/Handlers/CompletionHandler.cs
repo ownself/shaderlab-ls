@@ -24,6 +24,7 @@ public class CompletionHandler : CompletionHandlerBase
     private readonly ILogger<CompletionHandler> _logger;
     private readonly DataService _dataService;
     private readonly BufferService _bufferService;
+    private readonly ISymbolIndexService _symbolIndex;
     private readonly DocumentSelector _documentSelector;
     private readonly Workspace _workspace;
 
@@ -31,12 +32,14 @@ public class CompletionHandler : CompletionHandlerBase
         ILogger<CompletionHandler> logger,
         DataService dataService,
         BufferService bufferService,
+        ISymbolIndexService symbolIndex,
         DocumentSelector documentSelector,
         Workspace workspace)
     {
         _logger = logger;
         _dataService = dataService;
         _bufferService = bufferService;
+        _symbolIndex = symbolIndex;
         _documentSelector = documentSelector;
         _workspace = workspace;
     }
@@ -102,6 +105,15 @@ public class CompletionHandler : CompletionHandlerBase
 
         // CP2.6: Map to LSP CompletionItem list
         var items = sorted.Select(c => ToCompletionItem(c, position)).ToList();
+
+        // INDEX.6: Add workspace symbol completions from SymbolIndex
+        if (options.Completion.Word && _symbolIndex.IsReady)
+        {
+            var existingLabels = items.Select(i => i.Label).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var workspaceItems = CollectWorkspaceCompletions(prefix, existingLabels);
+            items.AddRange(workspaceItems);
+            items = items.OrderBy(i => i.SortText).ToList(); // re-sort after adding workspace items
+        }
 
         _logger.LogDebug("Completion: {Count} items, context={Context}, prefix='{Prefix}'",
             items.Count, context, prefix);
@@ -467,6 +479,48 @@ public class CompletionHandler : CompletionHandlerBase
         }
 
         return pi == prefix.Length;
+    }
+
+    // ─── INDEX.6: Workspace symbol completions ──────────────────────────
+
+    /// <summary>
+    /// Build CompletionItems from the SymbolIndex for the given prefix.
+    /// Workspace symbols are scored lower than built-in symbols
+    /// (SortText starts with "60" prefix).
+    /// Adds up to 100 candidates to avoid overwhelming the completion list.
+    /// </summary>
+    private List<CompletionItem> CollectWorkspaceCompletions(
+        string prefix, HashSet<string> existingLabels)
+    {
+        var allNames = _symbolIndex.GetAllSymbolNames();
+        var items = new List<CompletionItem>(Math.Min(100, allNames.Count));
+
+        foreach (var name in allNames)
+        {
+            if (existingLabels.Contains(name)) continue;
+            if (SymbolParser.IsKeyword(name)) continue;
+            if (prefix.Length > 0 && name.Length > prefix.Length + 40) continue; // skip very long names
+
+            // Skip names that are too short or purely numeric
+            if (name.Length < 2) continue;
+
+            var score = CalculateMatchScore(name, prefix);
+            // Offset workspace symbol scores above built-in symbol range (50_0000)
+            var sortScore = 50_0000 + score;
+
+            items.Add(new CompletionItem
+            {
+                Label = name,
+                Kind = CompletionItemKind.Text,
+                SortText = sortScore.ToString("D8"),
+                Detail = "(workspace)",
+                InsertText = name
+            });
+
+            if (items.Count >= 100) break;
+        }
+
+        return items;
     }
 
     // ─── CP2.6: CompletionItem generation ────────────────────────────────

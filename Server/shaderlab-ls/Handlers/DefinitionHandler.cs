@@ -16,20 +16,22 @@ namespace ShaderlabLS.Handlers;
 /// <summary>
 /// LSP Go-to-Definition handler (F12 / gd).
 ///
-/// Four-layer lookup strategy, each layer falls back to the next:
+/// Five-layer lookup strategy, each layer falls back to the next:
 ///   Layer 0 — Comment detection: early exit if cursor is in a comment.
 ///   Layer 1 — Local lookup: function parameters → document symbols → regex var decl
 ///              within the same document buffer.
 ///   Layer 2 — Struct member: resolve foo.bar → find foo's type → jump to struct/cbuffer.
-///   Layer 3 — Workspace search: smart type inference + ISearchService cross-file search.
+///   Layer 3a — SymbolIndex fast path: O(1) in-memory inverted index lookup.
+///   Layer 3b — Workspace search: smart type inference + ISearchService cross-file search (fallback).
 ///
-/// DEF.1–DEF.7
+/// DEF.1–DEF.7 + INDEX.4
 /// </summary>
 public class DefinitionHandler : DefinitionHandlerBase
 {
     private readonly ILogger<DefinitionHandler> _logger;
     private readonly BufferService _bufferService;
     private readonly ISearchService _searchService;
+    private readonly ISymbolIndexService _symbolIndex;
     private readonly Workspace _workspace;
     private readonly DocumentSelector _documentSelector;
 
@@ -39,12 +41,14 @@ public class DefinitionHandler : DefinitionHandlerBase
         ILogger<DefinitionHandler> logger,
         BufferService bufferService,
         ISearchService searchService,
+        ISymbolIndexService symbolIndex,
         Workspace workspace,
         DocumentSelector documentSelector)
     {
         _logger = logger;
         _bufferService = bufferService;
         _searchService = searchService;
+        _symbolIndex = symbolIndex;
         _workspace = workspace;
         _documentSelector = documentSelector;
     }
@@ -117,7 +121,16 @@ public class DefinitionHandler : DefinitionHandlerBase
             return memberResult;
         }
 
-        // ── DEF.5 Layer 3: Workspace search ─────────────────────────────
+        // ── INDEX.4 Layer 3a: SymbolIndex fast path ─────────────────────
+
+        var indexResult = TrySymbolIndexLookup(text, line, word, filePath);
+        if (indexResult != null)
+        {
+            _logger.LogDebug("Definition: symbol index hit for '{Word}'", word);
+            return indexResult;
+        }
+
+        // ── DEF.5 Layer 3b: Workspace search fallback ────────────────────
 
         var workspaceResult = await TryWorkspaceSearch(
             text, line, word, filePath, uri, ct);
@@ -343,7 +356,121 @@ public class DefinitionHandler : DefinitionHandlerBase
         return match.Success ? match.Groups : null;
     }
 
-    // ─── DEF.5 Layer 3: Workspace search ────────────────────────────────
+    // ─── INDEX.4 Layer 3a: SymbolIndex fast path helpers ───────────────
+
+    /// <summary>
+    /// Look up the word in the in-memory symbol index (O(1) Dictionary lookup).
+    /// If results exist, filters by unambiguous kind, sorts by current-file-first,
+    /// and returns the best Location. Returns null when the index misses or is not ready.
+    /// </summary>
+    private LocationOrLocationLinks? TrySymbolIndexLookup(
+        string text, string line, string word, string filePath)
+    {
+        if (!_symbolIndex.IsReady) return null;
+
+        var results = _symbolIndex.FindSymbol(word);
+        if (results.Count == 0) return null;
+
+        // Determine the unambiguous kind from index results
+        var kinds = results.Select(r => r.Kind).Distinct().ToList();
+        Models.SymbolKind? targetKind = null;
+
+        if (kinds.Count == 1)
+        {
+            // All results share the same kind — filter to that kind
+            targetKind = kinds[0];
+        }
+        else
+        {
+            // Mixed kinds: infer from context
+            var inferredKind = InferSymbolKind(text, word, line);
+            if (inferredKind != null && kinds.Contains(inferredKind.Value))
+                targetKind = inferredKind;
+        }
+
+        // Sort: current file first, same-name file next, alphabetical
+        var sorted = SortSymbolIndexResults(results, filePath);
+
+        // If we have a target kind, prefer results of that kind
+        if (targetKind != null)
+        {
+            var kindMatch = sorted.FirstOrDefault(r => r.Kind == targetKind.Value);
+            if (kindMatch != null)
+                return SymbolLocationToDefinition(kindMatch, word);
+        }
+
+        // Fall back to first sorted result
+        return SymbolLocationToDefinition(sorted[0], word);
+    }
+
+    /// <summary>
+    /// Infer the likely SymbolKind from context clues in the source text.
+    /// </summary>
+    private static Models.SymbolKind? InferSymbolKind(string text, string word, string line)
+    {
+        // Word immediately followed by '(' → function
+        int wordIdx = line.IndexOf(word, StringComparison.Ordinal);
+        if (wordIdx >= 0)
+        {
+            int afterWord = wordIdx + word.Length;
+            while (afterWord < line.Length && char.IsWhiteSpace(line[afterWord]))
+                afterWord++;
+            if (afterWord < line.Length && line[afterWord] == '(')
+                return Models.SymbolKind.Function;
+        }
+
+        // ALL_CAPS → likely macro
+        if (word.Length > 0 && word.All(c => char.IsUpper(c) || c == '_' || char.IsDigit(c)))
+            return Models.SymbolKind.Macro;
+
+        // Preceded by struct/cbuffer/tbuffer → struct
+        var typePattern = $@"\b(struct|cbuffer|tbuffer)\s+{Regex.Escape(word)}\b";
+        if (Regex.IsMatch(text, typePattern, RegexOptions.Compiled))
+            return Models.SymbolKind.Struct;
+
+        return null;
+    }
+
+    /// <summary>
+    /// Sort SymbolLocation results:
+    ///   1. Current file first
+    ///   2. Same-named file next (MyShader.shader > Helper.cginc)
+    ///   3. Alphabetically by file path, then by line
+    /// </summary>
+    private static List<Models.SymbolLocation> SortSymbolIndexResults(
+        IReadOnlyList<Models.SymbolLocation> results, string currentFilePath)
+    {
+        var currentFileName = Path.GetFileNameWithoutExtension(currentFilePath);
+
+        return results
+            .OrderBy(loc =>
+            {
+                if (string.Equals(loc.FilePath, currentFilePath, StringComparison.OrdinalIgnoreCase))
+                    return 0;
+                var fileName = Path.GetFileNameWithoutExtension(loc.FilePath);
+                if (string.Equals(fileName, currentFileName, StringComparison.OrdinalIgnoreCase))
+                    return 1;
+                return 2;
+            })
+            .ThenBy(loc => loc.FilePath, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(loc => loc.Line)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Convert a SymbolLocation from the index into an LSP LocationOrLocationLink.
+    /// </summary>
+    private static LocationOrLocationLinks? SymbolLocationToDefinition(
+        Models.SymbolLocation loc, string word)
+    {
+        return new LocationOrLocationLinks(new Location
+        {
+            Uri = Helpers.ToUri(loc.FilePath),
+            Range = new Range(loc.Line, loc.Column, loc.Line, loc.Column + word.Length)
+        });
+    }
+
+    // ─── DEF.5 Layer 3b: Workspace search fallback ─────────────────────
 
     /// <summary>
     /// Smart type inference + ISearchService cross-file search.

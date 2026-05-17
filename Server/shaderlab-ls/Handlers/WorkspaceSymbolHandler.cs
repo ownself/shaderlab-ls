@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -8,23 +7,25 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Protocol.Workspace;
 using ShaderlabLS.Management;
+using ShaderlabLS.Models;
 using ShaderlabLS.Services;
 using Range = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
+using LspSymbolKind = OmniSharp.Extensions.LanguageServer.Protocol.Models.SymbolKind;
 
 namespace ShaderlabLS.Handlers;
 
 /// <summary>
 /// LSP WorkspaceSymbol handler — global fuzzy symbol search (like Ctrl+T / Telescope).
 ///
-/// Strategy:
-///   1. Empty query → return empty (LSP allows this).
-///   2. Non-empty query → check LRU cache → hit: re-sort & return.
-///   3. Cache miss → parallel ISearchService search for 3 symbol categories
-///      (Function, Struct, Shader) → deduplicate → cache → filter/sort via FuzzyMatcher.
+/// Strategy (INDEX.5):
+///   1. Empty query → return empty.
+///   2. SymbolIndex ready → GetAllSymbols() + FuzzyMatcher (in-memory, &lt;10ms).
+///   3. SymbolIndex not ready → fallback to parallel ISearchService search (rg).
 ///
-/// Cache: per-query, capacity 50, TTL 30 seconds.
+/// LRU cache removed: SymbolIndex already holds all symbols in memory,
+/// making a per-query cache redundant.
 ///
-/// WSSYM.1–WSSYM.5
+/// WSSYM.1–WSSYM.5 + INDEX.5
 /// </summary>
 public class WorkspaceSymbolHandler :
     IJsonRpcRequestHandler<WorkspaceSymbolParams, Container<SymbolInformation>>,
@@ -32,20 +33,12 @@ public class WorkspaceSymbolHandler :
 {
     private readonly ILogger<WorkspaceSymbolHandler> _logger;
     private readonly ISearchService _searchService;
+    private readonly ISymbolIndexService _symbolIndex;
     private readonly Workspace _workspace;
 
-    // ─── LRU query cache (WSSYM.4) ─────────────────────────────────────
+    private const int MaxResults = 50;
 
-    private readonly ConcurrentDictionary<string, CacheEntry> _cache = new();
-    private const int CacheCapacity = 50;
-    private static readonly TimeSpan CacheTTL = TimeSpan.FromSeconds(30);
-
-    private readonly record struct CacheEntry(
-        List<SymbolInformation> Symbols,
-        DateTime CachedAt
-    );
-
-    // ─── Regex patterns for extracting names from matched lines ────────
+    // ─── Regex patterns for extracting names from matched lines (fallback path only) ──
 
     private static readonly Regex FunctionNameRegex = new(
         @"^\s*[\w]+(?:[<>,]\s*[\w]+)?\s+(\w+)\s*\(",
@@ -64,10 +57,12 @@ public class WorkspaceSymbolHandler :
     public WorkspaceSymbolHandler(
         ILogger<WorkspaceSymbolHandler> logger,
         ISearchService searchService,
+        ISymbolIndexService symbolIndex,
         Workspace workspace)
     {
         _logger = logger;
         _searchService = searchService;
+        _symbolIndex = symbolIndex;
         _workspace = workspace;
     }
 
@@ -78,6 +73,8 @@ public class WorkspaceSymbolHandler :
 
     /// <summary>
     /// Main entry point. Returns flat list of SymbolInformation for matching symbols.
+    /// Primary path: SymbolIndex.GetAllSymbols() + FuzzyMatcher (&lt;10ms).
+    /// Fallback path: parallel SearchService (rg) for 3 symbol types.
     /// </summary>
     public async Task<Container<SymbolInformation>> Handle(
         WorkspaceSymbolParams request,
@@ -85,13 +82,25 @@ public class WorkspaceSymbolHandler :
     {
         var query = request.Query?.Trim() ?? string.Empty;
 
-        // WSSYM.2: Skip empty queries (LSP allows this)
+        // WSSYM.2: Skip empty queries
         if (string.IsNullOrEmpty(query))
         {
             _logger.LogDebug("WorkspaceSymbol: empty query, returning empty");
             return new Container<SymbolInformation>();
         }
 
+        _logger.LogDebug("WorkspaceSymbol: query='{Query}'", query);
+
+        // INDEX.5: Prefer in-memory SymbolIndex when ready
+        if (_symbolIndex.IsReady)
+        {
+            var results = SearchFromIndex(query);
+            _logger.LogDebug("WorkspaceSymbol: {Count} results from index for '{Query}'",
+                results.Count, query);
+            return new Container<SymbolInformation>(results);
+        }
+
+        // Fallback: parallel SearchService (rg) when index is not ready
         var rootPath = GetWorkspaceRoot();
         if (rootPath == null)
         {
@@ -99,40 +108,58 @@ public class WorkspaceSymbolHandler :
             return new Container<SymbolInformation>();
         }
 
-        _logger.LogDebug("WorkspaceSymbol: query='{Query}', root='{Root}'", query, rootPath);
+        _logger.LogDebug("WorkspaceSymbol: index not ready, falling back to SearchService");
 
-        // WSSYM.4: Check LRU cache
-        if (_cache.TryGetValue(query, out var cached))
-        {
-            if (DateTime.UtcNow - cached.CachedAt < CacheTTL)
-            {
-                _logger.LogDebug("WorkspaceSymbol: cache hit for '{Query}' ({Count} symbols)",
-                    query, cached.Symbols.Count);
-                var sorted = FuzzyMatcher.MatchAndSort(query, cached.Symbols, s => s.Name);
-                return new Container<SymbolInformation>(sorted);
-            }
-            _cache.TryRemove(query, out _);
-        }
-
-        // WSSYM.2: Parallel search for 3 symbol types
         var allSymbols = await SearchAllSymbolsAsync(query, rootPath, cancellationToken);
 
-        // WSSYM.4: Cache the result (with eviction if over capacity)
-        if (allSymbols.Count > 0)
-        {
-            EvictIfNeeded();
-            _cache[query] = new CacheEntry(allSymbols, DateTime.UtcNow);
-        }
+        var result = FuzzyMatcher.MatchAndSort(query, allSymbols, s => s.Name).Take(MaxResults).ToList();
 
-        // WSSYM.3: Filter & sort with FuzzyMatcher
-        var result = FuzzyMatcher.MatchAndSort(query, allSymbols, s => s.Name);
-
-        _logger.LogDebug("WorkspaceSymbol: {Count} results for '{Query}'", result.Count, query);
+        _logger.LogDebug("WorkspaceSymbol: {Count} results from fallback for '{Query}'",
+            result.Count, query);
 
         return new Container<SymbolInformation>(result);
     }
 
-    // ─── WSSYM.2: Parallel search ──────────────────────────────────────
+    // ─── INDEX.5.2: SymbolIndex fast path ──────────────────────────────
+
+    /// <summary>
+    /// Search all indexed symbols using FuzzyMatcher over the full index snapshot.
+    /// Deduplicates by (name, kind) and limits to MaxResults.
+    /// </summary>
+    private List<SymbolInformation> SearchFromIndex(string query)
+    {
+        var allSymbols = _symbolIndex.GetAllSymbols();
+        var candidates = new List<SymbolInformation>(allSymbols.Count);
+
+        foreach (var (name, locations) in allSymbols)
+        {
+            if (locations.Count == 0) continue;
+
+            var loc = locations[0]; // take first location for display
+            var lspKind = MapToLspKind(loc.Kind);
+            candidates.Add(new SymbolInformation
+            {
+                Name = name,
+                Kind = lspKind,
+                Location = new Location
+                {
+                    Uri = Helpers.ToUri(loc.FilePath),
+                    Range = new Range(loc.Line, loc.Column,
+                        loc.Line, loc.Column + name.Length)
+                }
+            });
+        }
+
+        // Deduplicate by (name, kind)
+        var deduped = DeduplicateByNameAndKind(candidates);
+
+        // FuzzyMatcher.MatchAndSort already sorts by score descending
+        return FuzzyMatcher.MatchAndSort(query, deduped, s => s.Name)
+            .Take(MaxResults)
+            .ToList();
+    }
+
+    // ─── Fallback: parallel SearchService search (original logic) ──────
 
     private async Task<List<SymbolInformation>> SearchAllSymbolsAsync(
         string query,
@@ -161,7 +188,7 @@ public class WorkspaceSymbolHandler :
             {
                 var name = fnMatch.Groups[1].Value;
                 if (!IsHLSLKeyword(name))
-                    allSymbols.Add(CreateSymbol(name, SymbolKind.Function,
+                    allSymbols.Add(CreateSymbol(name, LspSymbolKind.Function,
                         match.FilePath, match.Line, match.LineText, name));
             }
         }
@@ -173,7 +200,7 @@ public class WorkspaceSymbolHandler :
             {
                 var name = stMatch.Groups[2].Value;
                 if (!IsHLSLKeyword(name))
-                    allSymbols.Add(CreateSymbol(name, SymbolKind.Struct,
+                    allSymbols.Add(CreateSymbol(name, LspSymbolKind.Struct,
                         match.FilePath, match.Line, match.LineText, name));
             }
         }
@@ -184,7 +211,7 @@ public class WorkspaceSymbolHandler :
             if (shMatch.Success)
             {
                 var name = shMatch.Groups[1].Value;
-                allSymbols.Add(CreateSymbol($"Shader \"{name}\"", SymbolKind.Module,
+                allSymbols.Add(CreateSymbol($"Shader \"{name}\"", LspSymbolKind.Module,
                     match.FilePath, match.Line, match.LineText, name));
             }
         }
@@ -192,12 +219,12 @@ public class WorkspaceSymbolHandler :
         return DeduplicateByNameAndKind(allSymbols);
     }
 
-    // ─── WSSYM.3: Deduplication ────────────────────────────────────────
+    // ─── Deduplication ─────────────────────────────────────────────────
 
     private static List<SymbolInformation> DeduplicateByNameAndKind(
         List<SymbolInformation> symbols)
     {
-        var seen = new HashSet<(string Name, SymbolKind Kind)>();
+        var seen = new HashSet<(string Name, LspSymbolKind Kind)>();
         var result = new List<SymbolInformation>();
 
         foreach (var sym in symbols)
@@ -209,29 +236,24 @@ public class WorkspaceSymbolHandler :
         return result;
     }
 
-    // ─── WSSYM.4: LRU cache eviction ───────────────────────────────────
-
-    private void EvictIfNeeded()
-    {
-        if (_cache.Count < CacheCapacity)
-            return;
-
-        var oldest = _cache
-            .OrderBy(kvp => kvp.Value.CachedAt)
-            .Take(_cache.Count - CacheCapacity + 1)
-            .Select(kvp => kvp.Key)
-            .ToList();
-
-        foreach (var key in oldest)
-            _cache.TryRemove(key, out _);
-
-        _logger.LogDebug("WorkspaceSymbol: cache evicted {Count} entries", oldest.Count);
-    }
-
     // ─── Helpers ────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Map our internal SymbolKind to LSP SymbolKind.
+    /// </summary>
+    private static LspSymbolKind MapToLspKind(Models.SymbolKind kind) => kind switch
+    {
+        Models.SymbolKind.Function => LspSymbolKind.Function,
+        Models.SymbolKind.Macro => LspSymbolKind.Constant,
+        Models.SymbolKind.Struct => LspSymbolKind.Struct,
+        Models.SymbolKind.Variable => LspSymbolKind.Variable,
+        Models.SymbolKind.Shader => LspSymbolKind.Module,
+        Models.SymbolKind.Property => LspSymbolKind.Property,
+        _ => LspSymbolKind.Object
+    };
+
     private static SymbolInformation CreateSymbol(
-        string name, SymbolKind kind,
+        string name, LspSymbolKind kind,
         string filePath, int line, string lineText, string matchName)
     {
         int col = lineText.IndexOf(matchName, StringComparison.Ordinal);

@@ -48,6 +48,15 @@ public interface ISymbolIndexService
     bool IsReady { get; }
 
     /// <summary>
+    /// Build the full workspace symbol index by scanning all shader/HLSL/CG files.
+    /// Safe to call multiple times — subsequent calls do nothing if already built.
+    /// Runs asynchronously; caller should fire-and-forget or await as needed.
+    /// </summary>
+    /// <param name="workspaceRoot">Absolute path to the workspace root directory.</param>
+    /// <param name="ct">Cancellation token. The build will stop early if cancelled.</param>
+    Task BuildIndexAsync(string workspaceRoot, CancellationToken ct = default);
+
+    /// <summary>
     /// Total number of indexed symbol entries (sum of all location list counts).
     /// </summary>
     int TotalSymbolCount { get; }
@@ -56,4 +65,13 @@ public interface ISymbolIndexService
     /// Number of distinct files that have been indexed.
     /// </summary>
     int IndexedFileCount { get; }
+
+    /// <summary>
+    /// Incrementally update the index for a single file.
+    /// Called by TextDocumentSyncHandler on document open/change/close events.
+    /// Pass <paramref name="newText"/> = null to remove all entries for the file (on close).
+    /// </summary>
+    /// <param name="filePath">Absolute, normalized file path.</param>
+    /// <param name="newText">Full document text, or null to remove entries.</param>
+    void UpdateFile(string filePath, string? newText);
 }
