@@ -1,0 +1,41 @@
+# --- .NET ---
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# --- Build artifacts ---
+publish/
+out/
+artifacts/
+
+# --- Logs ---
+.log/
+*.log
+
+# --- IDE ---
+.vs/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# --- NuGet ---
+*.nupkg
+**/packages/*
+!**/packages/build/
+*.nuget.props
+*.nuget.targets
+
+# --- Coverlet ---
+TestResults/
+coverage.*.xml

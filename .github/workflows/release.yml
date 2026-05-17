@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  release:
+    name: Release (${{ matrix.runtime }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runtime: win-x64
+            os: windows-latest
+            ext: .exe
+          - runtime: linux-x64
+            os: ubuntu-latest
+            ext: ''
+          - runtime: osx-arm64
+            os: macos-latest
+            ext: ''
+          - runtime: osx-x64
+            os: macos-13
+            ext: ''
+
+    defaults:
+      run:
+        working-directory: ./Server
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Publish (Self-contained single file)
+        run: dotnet publish -c Release -r ${{ matrix.runtime }}
+
+      - name: Rename binary
+        shell: bash
+        run: |
+          PUBLISH_DIR="shaderlab-ls/bin/Release/net8.0/${{ matrix.runtime }}/publish"
+          cp "$PUBLISH_DIR/shaderlab-ls${{ matrix.ext }}" "$PUBLISH_DIR/shaderlab-ls-${{ matrix.runtime }}${{ matrix.ext }}"
+
+      - name: Upload release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            Server/shaderlab-ls/bin/Release/net8.0/${{ matrix.runtime }}/publish/shaderlab-ls-${{ matrix.runtime }}${{ matrix.ext }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
