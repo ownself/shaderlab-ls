@@ -1,0 +1,422 @@
+[
+  {
+    "name": "UNITY_MATRIX_MVP",
+    "type": "float4x4",
+    "description": "当前模型视图投影矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "UNITY_MATRIX_MV",
+    "type": "float4x4",
+    "description": "当前模型视图矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "UNITY_MATRIX_V",
+    "type": "float4x4",
+    "description": "当前视图矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "UNITY_MATRIX_P",
+    "type": "float4x4",
+    "description": "当前投影矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "UNITY_MATRIX_VP",
+    "type": "float4x4",
+    "description": "当前视图投影矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "UNITY_MATRIX_T_MV",
+    "type": "float4x4",
+    "description": "模型视图矩阵的转置",
+    "category": "Unity"
+  },
+  {
+    "name": "UNITY_MATRIX_IT_MV",
+    "type": "float4x4",
+    "description": "模型视图矩阵的逆转置（用于法线变换）",
+    "category": "Unity"
+  },
+  {
+    "name": "UNITY_MATRIX_TEXTURE0",
+    "type": "float4x4",
+    "description": "Texture transformation matrices.",
+    "category": "Unity"
+  },
+  {
+    "name": "UNITY_MATRIX_TEXTURE1",
+    "type": "float4x4",
+    "description": "Texture transformation matrices.",
+    "category": "Unity"
+  },
+  {
+    "name": "UNITY_MATRIX_TEXTURE2",
+    "type": "float4x4",
+    "description": "Texture transformation matrices.",
+    "category": "Unity"
+  },
+  {
+    "name": "UNITY_MATRIX_TEXTURE3",
+    "type": "float4x4",
+    "description": "Texture transformation matrices.",
+    "category": "Unity"
+  },
+  {
+    "name": "_Object2World",
+    "type": "float4x4",
+    "description": "Current model matrix.",
+    "category": "Unity"
+  },
+  {
+    "name": "_World2Object",
+    "type": "float4x4",
+    "description": "Inverse of current world matrix.",
+    "category": "Unity"
+  },
+  {
+    "name": "_WorldSpaceCameraPos",
+    "type": "float3",
+    "description": "相机的世界空间位置",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_Scale",
+    "type": "float4",
+    "description": "xyz components unused; w contains scale for uniformly scaled objects.",
+    "category": "Unity"
+  },
+  {
+    "name": "_ModelLightColor",
+    "type": "float4",
+    "description": "Material’s Main * Light color",
+    "category": "Unity"
+  },
+  {
+    "name": "_SpecularLightColor",
+    "type": "float4",
+    "description": "Material’s Specular * Light color",
+    "category": "Unity"
+  },
+  {
+    "name": "_ObjectSpaceLightPos",
+    "type": "float4",
+    "description": "Light’s position in object space. w component is 0 for directional lights, 1 for other lights",
+    "category": "Unity"
+  },
+  {
+    "name": "_Light2World",
+    "type": "float4x4",
+    "description": "Light to World space matrix",
+    "category": "Unity"
+  },
+  {
+    "name": "_World2Light",
+    "type": "float4x4",
+    "description": "World to Light space matrix",
+    "category": "Unity"
+  },
+  {
+    "name": "_Object2Light",
+    "type": "float4x4",
+    "description": "Object to Light space matrix",
+    "category": "Unity"
+  },
+  {
+    "name": "_WorldSpaceLightPos0",
+    "type": "float4",
+    "description": "主光源的世界空间位置/方向（w=0为方向光，w=1为点光源）",
+    "category": "Unity"
+  },
+  {
+    "name": "_LightColor0",
+    "type": "fixed4",
+    "description": "主光源颜色",
+    "category": "Unity"
+  },
+  {
+    "name": "UNITY_LIGHTMODEL_AMBIENT",
+    "type": "fixed4",
+    "description": "环境光颜色（旧版）",
+    "category": "Unity"
+  },
+  {
+    "name": "_LightMatrix0",
+    "type": "float4x4",
+    "description": "World space to light space transform matrix. Defined in AutoLight.cginc",
+    "category": "Unity"
+  },
+  {
+    "name": "_LightTexture0",
+    "type": "",
+    "description": "Cookie texture attched to light. Defined in AutoLight.cginc",
+    "category": "Unity"
+  },
+  {
+    "name": "_Time",
+    "type": "float4",
+    "description": "时间变量: (t/20, t, t*2, t*3)",
+    "category": "Unity"
+  },
+  {
+    "name": "_SinTime",
+    "type": "float4",
+    "description": "sin(时间): (t/8, t/4, t/2, t)",
+    "category": "Unity"
+  },
+  {
+    "name": "_CosTime",
+    "type": "float4",
+    "description": "cos(时间): (t/8, t/4, t/2, t)",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_DeltaTime",
+    "type": "float4",
+    "description": "增量时间: (dt, 1/dt, smoothDt, 1/smoothDt)",
+    "category": "Unity"
+  },
+  {
+    "name": "_ProjectionParams",
+    "type": "float4",
+    "description": "投影参数: x=1.0/-1.0, y=near, z=far, w=1/far",
+    "category": "Unity"
+  },
+  {
+    "name": "_ScreenParams",
+    "type": "float4",
+    "description": "屏幕参数: x=width, y=height, z=1+1/width, w=1+1/height",
+    "category": "Unity"
+  },
+  {
+    "name": "UNITY_MATRIX_M",
+    "type": "float4x4",
+    "description": "当前模型矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "UNITY_MATRIX_I_M",
+    "type": "float4x4",
+    "description": "当前模型矩阵的逆矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "UNITY_MATRIX_I_V",
+    "type": "float4x4",
+    "description": "当前视图矩阵的逆矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_ObjectToWorld",
+    "type": "float4x4",
+    "description": "模型空间到世界空间的变换矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_WorldToObject",
+    "type": "float4x4",
+    "description": "世界空间到模型空间的变换矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_MatrixVP",
+    "type": "float4x4",
+    "description": "视图投影矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_MatrixV",
+    "type": "float4x4",
+    "description": "视图矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_MatrixInvV",
+    "type": "float4x4",
+    "description": "视图矩阵的逆矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "_ZBufferParams",
+    "type": "float4",
+    "description": "Z缓冲参数，用于线性化深度",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_OrthoParams",
+    "type": "float4",
+    "description": "正交相机参数: x=width, y=height, z=unused, w=1(正交)/0(透视)",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_CameraProjection",
+    "type": "float4x4",
+    "description": "相机投影矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_CameraInvProjection",
+    "type": "float4x4",
+    "description": "相机投影矩阵的逆矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_CameraWorldClipPlanes",
+    "type": "float4[6]",
+    "description": "相机的世界空间裁剪平面",
+    "category": "Unity"
+  },
+  {
+    "name": "_LightPositionRange",
+    "type": "float4",
+    "description": "光源位置和范围",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_4LightPosX0",
+    "type": "float4",
+    "description": "前4个非重要点光源的X坐标",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_4LightPosY0",
+    "type": "float4",
+    "description": "前4个非重要点光源的Y坐标",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_4LightPosZ0",
+    "type": "float4",
+    "description": "前4个非重要点光源的Z坐标",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_4LightAtten0",
+    "type": "float4",
+    "description": "前4个非重要点光源的衰减",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_LightColor",
+    "type": "half4[4]",
+    "description": "前4个非重要点光源的颜色",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_WorldToShadow",
+    "type": "float4x4[4]",
+    "description": "世界空间到阴影空间的变换矩阵",
+    "category": "Unity"
+  },
+  {
+    "name": "_LightShadowData",
+    "type": "float4",
+    "description": "阴影数据",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_ShadowFadeCenterAndType",
+    "type": "float4",
+    "description": "阴影淡出中心和类型",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_AmbientSky",
+    "type": "fixed4",
+    "description": "天空环境光颜色",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_AmbientEquator",
+    "type": "fixed4",
+    "description": "赤道环境光颜色",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_AmbientGround",
+    "type": "fixed4",
+    "description": "地面环境光颜色",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_SHAr",
+    "type": "half4",
+    "description": "球谐系数 Ar",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_SHAg",
+    "type": "half4",
+    "description": "球谐系数 Ag",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_SHAb",
+    "type": "half4",
+    "description": "球谐系数 Ab",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_SHBr",
+    "type": "half4",
+    "description": "球谐系数 Br",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_SHBg",
+    "type": "half4",
+    "description": "球谐系数 Bg",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_SHBb",
+    "type": "half4",
+    "description": "球谐系数 Bb",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_SHC",
+    "type": "half4",
+    "description": "球谐系数 C",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_FogColor",
+    "type": "fixed4",
+    "description": "雾颜色",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_FogParams",
+    "type": "float4",
+    "description": "雾参数: (density/sqrt(ln(2)), density/ln(2), -1/(end-start), end/(end-start))",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_Lightmap",
+    "type": "sampler2D",
+    "description": "光照贴图",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_LightmapST",
+    "type": "float4",
+    "description": "光照贴图的缩放和偏移",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_DynamicLightmap",
+    "type": "sampler2D",
+    "description": "动态光照贴图",
+    "category": "Unity"
+  },
+  {
+    "name": "unity_DynamicLightmapST",
+    "type": "float4",
+    "description": "动态光照贴图的缩放和偏移",
+    "category": "Unity"
+  }
+]

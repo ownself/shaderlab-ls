@@ -1,0 +1,274 @@
+[
+  {
+    "name": "UnityObjectToClipPos",
+    "signatures": [
+      "float4 UnityObjectToClipPos(float3 pos)"
+    ],
+    "description": "将顶点从模型空间变换到裁剪空间",
+    "category": "Unity"
+  },
+  {
+    "name": "UnityObjectToViewPos",
+    "signatures": [
+      "float3 UnityObjectToViewPos(float3 pos)"
+    ],
+    "description": "将顶点从模型空间变换到视图空间",
+    "category": "Unity"
+  },
+  {
+    "name": "UnityWorldToClipPos",
+    "signatures": [
+      "float4 UnityWorldToClipPos(float3 pos)"
+    ],
+    "description": "将顶点从世界空间变换到裁剪空间",
+    "category": "Unity"
+  },
+  {
+    "name": "UnityViewToClipPos",
+    "signatures": [
+      "float4 UnityViewToClipPos(float3 pos)"
+    ],
+    "description": "将顶点从视图空间变换到裁剪空间",
+    "category": "Unity"
+  },
+  {
+    "name": "UnityObjectToWorldNormal",
+    "signatures": [
+      "float3 UnityObjectToWorldNormal(float3 norm)"
+    ],
+    "description": "将法线从模型空间变换到世界空间",
+    "category": "Unity"
+  },
+  {
+    "name": "UnityObjectToWorldDir",
+    "signatures": [
+      "float3 UnityObjectToWorldDir(float3 dir)"
+    ],
+    "description": "将方向向量从模型空间变换到世界空间",
+    "category": "Unity"
+  },
+  {
+    "name": "UnityWorldToObjectDir",
+    "signatures": [
+      "float3 UnityWorldToObjectDir(float3 dir)"
+    ],
+    "description": "将方向向量从世界空间变换到模型空间",
+    "category": "Unity"
+  },
+  {
+    "name": "UnityWorldSpaceViewDir",
+    "signatures": [
+      "float3 UnityWorldSpaceViewDir(float4 worldPos)"
+    ],
+    "description": "计算从顶点到相机的世界空间方向（未归一化）",
+    "category": "Unity"
+  },
+  {
+    "name": "UnityWorldSpaceLightDir",
+    "signatures": [
+      "float3 UnityWorldSpaceLightDir(float4 worldPos)"
+    ],
+    "description": "计算从顶点到光源的世界空间方向（未归一化）",
+    "category": "Unity"
+  },
+  {
+    "name": "ObjSpaceViewDir",
+    "signatures": [
+      "float3 ObjSpaceViewDir(float4 v)"
+    ],
+    "description": "计算从顶点到相机的模型空间方向",
+    "category": "Unity"
+  },
+  {
+    "name": "ObjSpaceLightDir",
+    "signatures": [
+      "float3 ObjSpaceLightDir(float4 v)"
+    ],
+    "description": "计算从顶点到光源的模型空间方向",
+    "category": "Unity"
+  },
+  {
+    "name": "ComputeScreenPos",
+    "signatures": [
+      "float4 ComputeScreenPos(float4 pos)"
+    ],
+    "description": "计算屏幕空间位置（用于屏幕空间效果）",
+    "category": "Unity"
+  },
+  {
+    "name": "ComputeGrabScreenPos",
+    "signatures": [
+      "float4 ComputeGrabScreenPos(float4 pos)"
+    ],
+    "description": "计算抓取纹理的屏幕坐标",
+    "category": "Unity"
+  },
+  {
+    "name": "LinearEyeDepth",
+    "signatures": [
+      "float LinearEyeDepth(float z)"
+    ],
+    "description": "将深度缓冲值转换为线性视图空间深度",
+    "category": "Unity"
+  },
+  {
+    "name": "Linear01Depth",
+    "signatures": [
+      "float Linear01Depth(float z)"
+    ],
+    "description": "将深度缓冲值转换为0-1范围的线性深度",
+    "category": "Unity"
+  },
+  {
+    "name": "COMPUTE_EYEDEPTH",
+    "signatures": [
+      "float COMPUTE_EYEDEPTH(float4 pos)"
+    ],
+    "description": "计算视图空间深度（宏）",
+    "category": "Unity"
+  },
+  {
+    "name": "DECODE_EYEDEPTH",
+    "signatures": [
+      "float DECODE_EYEDEPTH(float z)"
+    ],
+    "description": "解码视图空间深度（宏）",
+    "category": "Unity"
+  },
+  {
+    "name": "Shade4PointLights",
+    "signatures": [
+      "float3 Shade4PointLights(...)"
+    ],
+    "description": "计算4个点光源的光照",
+    "category": "Unity"
+  },
+  {
+    "name": "ShadeSH9",
+    "signatures": [
+      "half3 ShadeSH9(half4 normal)"
+    ],
+    "description": "使用球谐函数计算环境光照",
+    "category": "Unity"
+  },
+  {
+    "name": "ShadeSH3Order",
+    "signatures": [
+      "half3 ShadeSH3Order(half4 normal)"
+    ],
+    "description": "使用3阶球谐函数计算环境光照",
+    "category": "Unity"
+  },
+  {
+    "name": "ShadeVertexLights",
+    "signatures": [
+      "float3 ShadeVertexLights(float4 vertex, float3 normal)"
+    ],
+    "description": "在顶点着色器中计算顶点光照",
+    "category": "Unity"
+  },
+  {
+    "name": "tex2D",
+    "signatures": [
+      "half4 tex2D(sampler2D s, float2 uv)"
+    ],
+    "description": "2D纹理采样",
+    "category": "Unity"
+  },
+  {
+    "name": "tex2Dlod",
+    "signatures": [
+      "half4 tex2Dlod(sampler2D s, float4 uv)"
+    ],
+    "description": "2D纹理采样（指定LOD级别）",
+    "category": "Unity"
+  },
+  {
+    "name": "tex2Dproj",
+    "signatures": [
+      "half4 tex2Dproj(sampler2D s, float4 uv)"
+    ],
+    "description": "2D纹理投影采样",
+    "category": "Unity"
+  },
+  {
+    "name": "texCUBE",
+    "signatures": [
+      "half4 texCUBE(samplerCUBE s, float3 dir)"
+    ],
+    "description": "立方体纹理采样",
+    "category": "Unity"
+  },
+  {
+    "name": "GammaToLinearSpace",
+    "signatures": [
+      "half3 GammaToLinearSpace(half3 sRGB)"
+    ],
+    "description": "将颜色从 Gamma 空间转换到线性空间",
+    "category": "Unity"
+  },
+  {
+    "name": "LinearToGammaSpace",
+    "signatures": [
+      "half3 LinearToGammaSpace(half3 linRGB)"
+    ],
+    "description": "将颜色从线性空间转换到 Gamma 空间",
+    "category": "Unity"
+  },
+  {
+    "name": "UnpackNormal",
+    "signatures": [
+      "half3 UnpackNormal(half4 packednormal)"
+    ],
+    "description": "从法线贴图解码法线",
+    "category": "Unity"
+  },
+  {
+    "name": "UnpackNormalWithScale",
+    "signatures": [
+      "half3 UnpackNormalWithScale(half4 packednormal, half scale)"
+    ],
+    "description": "从法线贴图解码法线并应用缩放",
+    "category": "Unity"
+  },
+  {
+    "name": "DecodeHDR",
+    "signatures": [
+      "half3 DecodeHDR(half4 data, half4 decodeInstructions)"
+    ],
+    "description": "解码HDR颜色数据",
+    "category": "Unity"
+  },
+  {
+    "name": "EncodeFloatRGBA",
+    "signatures": [
+      "float4 EncodeFloatRGBA(float v)"
+    ],
+    "description": "将浮点数编码为RGBA",
+    "category": "Unity"
+  },
+  {
+    "name": "DecodeFloatRGBA",
+    "signatures": [
+      "float DecodeFloatRGBA(float4 enc)"
+    ],
+    "description": "从RGBA解码浮点数",
+    "category": "Unity"
+  },
+  {
+    "name": "DecodeFloatRG",
+    "signatures": [
+      "float DecodeFloatRG(float2 enc)"
+    ],
+    "description": "从RG解码浮点数",
+    "category": "Unity"
+  },
+  {
+    "name": "EncodeFloatRG",
+    "signatures": [
+      "float2 EncodeFloatRG(float v)"
+    ],
+    "description": "将浮点数编码为RG",
+    "category": "Unity"
+  }
+]

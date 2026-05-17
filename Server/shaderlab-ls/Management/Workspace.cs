@@ -7,8 +7,13 @@ namespace ShaderlabLS.Management;
 /// </summary>
 public class Workspace
 {
-    private readonly BufferService _bufferService = new();
+    private readonly BufferService _bufferService;
     private ProjectInfo? _info;
+
+    public Workspace(BufferService bufferService)
+    {
+        _bufferService = bufferService;
+    }
 
     /// <summary>
     /// Thread-safe document buffer manager.

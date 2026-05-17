@@ -5,6 +5,7 @@ using OmniSharp.Extensions.LanguageServer.Server;
 using Serilog;
 using ShaderlabLS.Handlers;
 using ShaderlabLS.Management;
+using ShaderlabLS.Services;
 using ILogger = Serilog.ILogger;
 
 namespace ShaderlabLS;
@@ -63,6 +64,9 @@ internal class Program
                 .AddLanguageProtocolLogging()
                 .SetMinimumLevel(LogLevel.Debug))
             .WithHandler<TextDocumentSyncHandler>()
+            .WithHandler<CompletionHandler>()
+            .WithHandler<HoverHandler>()
+            .WithHandler<SignatureHelpHandler>()
             .WithServices(ConfigureServices);
     }
 
@@ -82,6 +86,13 @@ internal class Program
             new DocumentFilter { Pattern = "**/*.compute" },
             new DocumentFilter { Pattern = "**/*.cg" }
         ));
+
+        // Built-in data layer (IDataProvider + DataService)
+        services.AddSingleton<IDataProvider, StaticBuiltinData>();
+        services.AddSingleton<DataService>();
+
+        // Thread-safe document buffer (used by Handlers and Workspace)
+        services.AddSingleton<BufferService>();
 
         // Workspace aggregates buffer management and project info
         services.AddSingleton<Workspace>();

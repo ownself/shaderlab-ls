@@ -1,0 +1,367 @@
+[
+  {
+    "name": "pragma",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "include",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "CGPROGRAM",
+    "description": "CG程序块开始",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "ENDCG",
+    "description": "CG程序块结束",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Shader",
+    "description": "Shader 声明",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "SubShader",
+    "description": "子着色器",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "FallBack",
+    "description": "回退着色器",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Properties",
+    "description": "属性块",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Pass",
+    "description": "渲染通道",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "UsePass",
+    "description": "使用其他Shader的Pass",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Tags",
+    "description": "标签块",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "BindChannels",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Stencil",
+    "description": "模板测试",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Material",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "GrabPass",
+    "description": "抓取屏幕内容",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "LOD",
+    "description": "细节层次",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Lighting",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "SetTexture",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Cull",
+    "description": "剔除模式",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Fog",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "ZWrite",
+    "description": "深度写入",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "ZTest",
+    "description": "深度测试",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "AlphaTest",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Blend",
+    "description": "混合模式",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "ColorMask",
+    "description": "颜色遮罩",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Offset",
+    "description": "深度偏移",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "SeparateSpecular",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "ColorMaterial",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Diffuse",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Ambient",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Shininess",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Specular",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Emission",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Combine",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Mode",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Density",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "SrcColor",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "SrcAlpha",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "DstColor",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "DstAlpha",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "OneMinusSrcColor",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "OneMinusSrcAlpha",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "OneMinusDstColor",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "OneMinusDstAlpha",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "LightMode",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Always",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "ForwardBase",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "ForwardAdd",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "PrepassBase",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "PrepassFinal",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Vertex",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "VertexLMRGBM",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "VertexLM",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "ShadowCaster",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "ShadowCollector",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "SoftVegetation",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Name",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Bind",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Ref",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "ReadMask",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "WriteMask",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Comp",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Fail",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "ZFail",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "DOUBLE",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "Category",
+    "description": "类别",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "ConstantColor",
+    "description": "",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "CGINCLUDE",
+    "description": "CG包含块开始",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "HLSLPROGRAM",
+    "description": "HLSL程序块开始",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "ENDHLSL",
+    "description": "HLSL程序块结束",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "HLSLINCLUDE",
+    "description": "HLSL包含块开始",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "BlendOp",
+    "description": "混合操作",
+    "category": "ShaderLab"
+  },
+  {
+    "name": "CustomEditor",
+    "description": "自定义编辑器",
+    "category": "ShaderLab"
+  }
+]

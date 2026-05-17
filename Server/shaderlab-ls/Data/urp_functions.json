@@ -1,0 +1,250 @@
+[
+  {
+    "name": "TransformObjectToHClip",
+    "signatures": [
+      "float4 TransformObjectToHClip(float3 positionOS)"
+    ],
+    "description": "将顶点从模型空间变换到齐次裁剪空间",
+    "category": "URP"
+  },
+  {
+    "name": "TransformObjectToWorld",
+    "signatures": [
+      "float3 TransformObjectToWorld(float3 positionOS)"
+    ],
+    "description": "将顶点从模型空间变换到世界空间",
+    "category": "URP"
+  },
+  {
+    "name": "TransformWorldToHClip",
+    "signatures": [
+      "float4 TransformWorldToHClip(float3 positionWS)"
+    ],
+    "description": "将顶点从世界空间变换到齐次裁剪空间",
+    "category": "URP"
+  },
+  {
+    "name": "TransformWorldToView",
+    "signatures": [
+      "float3 TransformWorldToView(float3 positionWS)"
+    ],
+    "description": "将顶点从世界空间变换到视图空间",
+    "category": "URP"
+  },
+  {
+    "name": "TransformObjectToWorldNormal",
+    "signatures": [
+      "float3 TransformObjectToWorldNormal(float3 normalOS)"
+    ],
+    "description": "将法线从模型空间变换到世界空间",
+    "category": "URP"
+  },
+  {
+    "name": "TransformObjectToWorldDir",
+    "signatures": [
+      "float3 TransformObjectToWorldDir(float3 dirOS)"
+    ],
+    "description": "将方向向量从模型空间变换到世界空间",
+    "category": "URP"
+  },
+  {
+    "name": "TransformWorldToObjectDir",
+    "signatures": [
+      "float3 TransformWorldToObjectDir(float3 dirWS)"
+    ],
+    "description": "将方向向量从世界空间变换到模型空间",
+    "category": "URP"
+  },
+  {
+    "name": "TransformTangentToWorld",
+    "signatures": [
+      "real3 TransformTangentToWorld(real3 dirTS, real3x3 tangentToWorld)"
+    ],
+    "description": "将方向从切线空间变换到世界空间",
+    "category": "URP"
+  },
+  {
+    "name": "GetVertexPositionInputs",
+    "signatures": [
+      "VertexPositionInputs GetVertexPositionInputs(float3 positionOS)"
+    ],
+    "description": "获取顶点位置输入结构体（包含各空间位置）",
+    "category": "URP"
+  },
+  {
+    "name": "GetVertexNormalInputs",
+    "signatures": [
+      "VertexNormalInputs GetVertexNormalInputs(float3 normalOS, float4 tangentOS)"
+    ],
+    "description": "获取顶点法线输入结构体",
+    "category": "URP"
+  },
+  {
+    "name": "GetMainLight",
+    "signatures": [
+      "Light GetMainLight()"
+    ],
+    "description": "获取主光源信息",
+    "category": "URP"
+  },
+  {
+    "name": "GetAdditionalLightsCount",
+    "signatures": [
+      "int GetAdditionalLightsCount()"
+    ],
+    "description": "获取附加光源数量",
+    "category": "URP"
+  },
+  {
+    "name": "GetAdditionalLight",
+    "signatures": [
+      "Light GetAdditionalLight(uint i, float3 positionWS)"
+    ],
+    "description": "获取指定索引的附加光源",
+    "category": "URP"
+  },
+  {
+    "name": "LightingLambert",
+    "signatures": [
+      "half3 LightingLambert(half3 lightColor, half3 lightDir, half3 normal)"
+    ],
+    "description": "Lambert 漫反射光照计算",
+    "category": "URP"
+  },
+  {
+    "name": "LightingSpecular",
+    "signatures": [
+      "half3 LightingSpecular(half3 lightColor, half3 lightDir, half3 normal, half3 viewDir, half4 specular, half smoothness)"
+    ],
+    "description": "Blinn-Phong 高光计算",
+    "category": "URP"
+  },
+  {
+    "name": "UniversalFragmentPBR",
+    "signatures": [
+      "half4 UniversalFragmentPBR(InputData inputData, SurfaceData surfaceData)"
+    ],
+    "description": "URP PBR 光照计算",
+    "category": "URP"
+  },
+  {
+    "name": "UniversalFragmentBlinnPhong",
+    "signatures": [
+      "half4 UniversalFragmentBlinnPhong(InputData inputData, SurfaceData surfaceData)"
+    ],
+    "description": "URP Blinn-Phong 光照计算",
+    "category": "URP"
+  },
+  {
+    "name": "GetShadowCoord",
+    "signatures": [
+      "float4 GetShadowCoord(VertexPositionInputs vertexInput)"
+    ],
+    "description": "获取阴影坐标",
+    "category": "URP"
+  },
+  {
+    "name": "TransformWorldToShadowCoord",
+    "signatures": [
+      "float4 TransformWorldToShadowCoord(float3 positionWS)"
+    ],
+    "description": "将世界空间位置变换到阴影坐标",
+    "category": "URP"
+  },
+  {
+    "name": "MainLightRealtimeShadow",
+    "signatures": [
+      "half MainLightRealtimeShadow(float4 shadowCoord)"
+    ],
+    "description": "计算主光源实时阴影衰减",
+    "category": "URP"
+  },
+  {
+    "name": "AdditionalLightRealtimeShadow",
+    "signatures": [
+      "half AdditionalLightRealtimeShadow(int lightIndex, float3 positionWS)"
+    ],
+    "description": "计算附加光源实时阴影衰减",
+    "category": "URP"
+  },
+  {
+    "name": "SampleSH",
+    "signatures": [
+      "half3 SampleSH(half3 normalWS)"
+    ],
+    "description": "采样球谐光照",
+    "category": "URP"
+  },
+  {
+    "name": "GlossyEnvironmentReflection",
+    "signatures": [
+      "half3 GlossyEnvironmentReflection(half3 reflectVector, half perceptualRoughness, half occlusion)"
+    ],
+    "description": "采样光泽环境反射",
+    "category": "URP"
+  },
+  {
+    "name": "SampleLightmap",
+    "signatures": [
+      "half3 SampleLightmap(float2 lightmapUV, half3 normalWS)"
+    ],
+    "description": "采样光照贴图",
+    "category": "URP"
+  },
+  {
+    "name": "LinearEyeDepth",
+    "signatures": [
+      "real LinearEyeDepth(real depth, float4 zBufferParam)"
+    ],
+    "description": "将深度缓冲值转换为线性视图空间深度（URP版本）",
+    "category": "URP"
+  },
+  {
+    "name": "Linear01Depth",
+    "signatures": [
+      "real Linear01Depth(real depth, float4 zBufferParam)"
+    ],
+    "description": "将深度缓冲值转换为0-1范围的线性深度（URP版本）",
+    "category": "URP"
+  },
+  {
+    "name": "UnpackNormal",
+    "signatures": [
+      "real3 UnpackNormal(real4 packedNormal)"
+    ],
+    "description": "从法线贴图解压法线（URP版本）",
+    "category": "URP"
+  },
+  {
+    "name": "UnpackNormalScale",
+    "signatures": [
+      "real3 UnpackNormalScale(real4 packedNormal, real scale)"
+    ],
+    "description": "从法线贴图解压法线并应用缩放",
+    "category": "URP"
+  },
+  {
+    "name": "NormalizeNormalPerPixel",
+    "signatures": [
+      "half3 NormalizeNormalPerPixel(half3 normalWS)"
+    ],
+    "description": "逐像素归一化法线",
+    "category": "URP"
+  },
+  {
+    "name": "ComputeFogFactor",
+    "signatures": [
+      "real ComputeFogFactor(float z)"
+    ],
+    "description": "计算雾效因子",
+    "category": "URP"
+  },
+  {
+    "name": "MixFog",
+    "signatures": [
+      "half3 MixFog(half3 fragColor, half fogFactor)"
+    ],
+    "description": "混合雾效颜色",
+    "category": "URP"
+  }
+]
