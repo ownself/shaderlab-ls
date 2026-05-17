@@ -20,6 +20,11 @@ public class ServerOptions
     /// Engine integration settings (e.g., Unity Editor path for CGIncludes).
     /// </summary>
     public EngineOptions Engine { get; set; } = new();
+
+    /// <summary>
+    /// Search settings (cross-file ripgrep / built-in fallback).
+    /// </summary>
+    public SearchOptions Search { get; set; } = new();
 }
 
 public class CompletionOptions
@@ -50,4 +55,20 @@ public class EngineOptions
     /// When set, enables dynamic CGIncludes parsing at startup.
     /// </summary>
     public string? UnityEditorPath { get; set; }
+}
+
+public class SearchOptions
+{
+    /// <summary>
+    /// Custom path to ripgrep executable.
+    /// Overrides RG_PATH env var and PATH lookup.
+    /// </summary>
+    public string? RgPath { get; set; }
+
+    /// <summary>
+    /// Search timeout in seconds. Default 30.
+    /// Applies to each rg invocation; the built-in fallback has no timeout
+    /// (it processes files sequentially and honours the CancellationToken).
+    /// </summary>
+    public int TimeoutSeconds { get; set; } = 30;
 }

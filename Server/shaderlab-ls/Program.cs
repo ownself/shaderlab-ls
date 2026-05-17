@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Server;
 using Serilog;
+using ShaderlabLS.Analysis;
 using ShaderlabLS.Handlers;
 using ShaderlabLS.Management;
 using ShaderlabLS.Services;
@@ -29,6 +30,10 @@ internal class Program
 
         // Start LSP server over stdio
         var server = await LanguageServer.From(Configure);
+
+        // SRCH.4.3: Startup self-check — probe rg availability and log the result
+        var searchService = server.Services.GetRequiredService<SearchService>();
+        await searchService.CheckAvailabilityAsync();
 
         // Block until server exits
         await server.WaitForExit;
@@ -67,6 +72,12 @@ internal class Program
             .WithHandler<CompletionHandler>()
             .WithHandler<HoverHandler>()
             .WithHandler<SignatureHelpHandler>()
+            .WithHandler<DocumentSymbolHandler>()
+            .WithHandler<WorkspaceSymbolHandler>()
+            .WithHandler<DefinitionHandler>()
+            .WithHandler<ReferenceHandler>()
+            .WithHandler<RenameHandler>()
+            .WithHandler<FormattingHandler>()
             .WithServices(ConfigureServices);
     }
 
@@ -91,8 +102,19 @@ internal class Program
         services.AddSingleton<IDataProvider, StaticBuiltinData>();
         services.AddSingleton<DataService>();
 
+        // Cross-file search engine (rg + built-in fallback)
+        services.AddSingleton<SearchService>();
+        services.AddSingleton<ISearchService>(sp => sp.GetRequiredService<SearchService>());
+
         // Thread-safe document buffer (used by Handlers and Workspace)
         services.AddSingleton<BufferService>();
+
+        // In-memory symbol index (startup scan → O(1) lookup for Definition / WorkspaceSymbol / Completion)
+        services.AddSingleton<SymbolIndexService>();
+        services.AddSingleton<ISymbolIndexService>(sp => sp.GetRequiredService<SymbolIndexService>());
+
+        // Semantic analyzer (two-pass: collects definitions, checks usage, publishes diagnostics)
+        services.AddSingleton<SemanticAnalyzer>();
 
         // Workspace aggregates buffer management and project info
         services.AddSingleton<Workspace>();

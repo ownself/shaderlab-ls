@@ -7,6 +7,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Protocol.Server;
 using OmniSharp.Extensions.LanguageServer.Protocol.Server.Capabilities;
+using ShaderlabLS.Analysis;
 using Workspace = ShaderlabLS.Management.Workspace;
 
 namespace ShaderlabLS.Handlers;
@@ -20,18 +21,21 @@ public class TextDocumentSyncHandler : TextDocumentSyncHandlerBase
     private readonly ILogger<TextDocumentSyncHandler> _logger;
     private readonly ILanguageServerConfiguration _configuration;
     private readonly Workspace _workspace;
+    private readonly SemanticAnalyzer _analyzer;
     private readonly DocumentSelector _documentSelector;
 
     public TextDocumentSyncHandler(
         ILogger<TextDocumentSyncHandler> logger,
         ILanguageServerConfiguration configuration,
         DocumentSelector documentSelector,
-        Workspace workspace)
+        Workspace workspace,
+        SemanticAnalyzer analyzer)
     {
         _logger = logger;
         _configuration = configuration;
         _documentSelector = documentSelector;
         _workspace = workspace;
+        _analyzer = analyzer;
     }
 
     /// <summary>
@@ -49,6 +53,8 @@ public class TextDocumentSyncHandler : TextDocumentSyncHandlerBase
         string text = notification.TextDocument.Text;
         _workspace.Init(uri);
         _workspace.BufferService.Add(uri, text);
+
+        _analyzer.OnDocumentChanged(uri, text);
 
         _logger.LogDebug("didOpen: {Path}", uri.Path);
         return Unit.Value;
@@ -75,6 +81,10 @@ public class TextDocumentSyncHandler : TextDocumentSyncHandlerBase
             }
         }
 
+        // SEM.7: Trigger debounced semantic analysis
+        if (_workspace.BufferService.TryGetValue(uri, out var updatedBuffer) && updatedBuffer != null)
+            _analyzer.OnDocumentChanged(uri, updatedBuffer.GetText());
+
         return Unit.Task;
     }
 
@@ -89,6 +99,8 @@ public class TextDocumentSyncHandler : TextDocumentSyncHandlerBase
 
         DocumentUri uri = notification.TextDocument.Uri;
         _workspace.BufferService.Remove(uri);
+
+        _analyzer.OnDocumentClosed(uri);
 
         _logger.LogDebug("didClose: {Path}", uri.Path);
         return Unit.Task;

@@ -264,6 +264,11 @@ public static class SymbolParser
         @"\bstruct\s+(\w+)",
         RegexOptions.Compiled);
 
+    // Matches: #define MACRO_NAME [value]
+    private static readonly Regex MacroRegex = new(
+        @"^\s*#define\s+(\w+)",
+        RegexOptions.Compiled | RegexOptions.Multiline);
+
     /// <summary>
     /// Scan text for function definitions. Returns function names found.
     /// Used as a fallback for hover/completion when built-in data lookup fails.
@@ -327,6 +332,28 @@ public static class SymbolParser
         return [.. names];
     }
 
+    /// <summary>
+    /// Scan text for preprocessor macro definitions. Returns macro names found.
+    /// Matches: #define IDENTIFIER [optional replacement text]
+    /// </summary>
+    public static string[] ScanMacros(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return [];
+
+        var masked = Utilities.MaskCommentsPreserveLayout(text);
+        var matches = MacroRegex.Matches(masked);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (Match m in matches)
+        {
+            var name = m.Groups[1].Value;
+            if (IsKeyword(name)) continue;
+            names.Add(name);
+        }
+
+        return [.. names];
+    }
+
     // ─── Internal helpers ─────────────────────────────────────────────────
 
     /// <summary>
@@ -369,7 +396,7 @@ public static class SymbolParser
     /// <summary>
     /// Check if a name is a C/HLSL language keyword that should be filtered from scan results.
     /// </summary>
-    private static bool IsKeyword(string name)
+    internal static bool IsKeyword(string name)
     {
         return name.ToLowerInvariant() switch
         {
