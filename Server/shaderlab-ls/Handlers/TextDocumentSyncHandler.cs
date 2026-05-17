@@ -53,14 +53,9 @@ public class TextDocumentSyncHandler : TextDocumentSyncHandlerBase
     /// <summary>
     /// Handle document open: add buffer and initialize workspace.
     /// </summary>
-    public override async Task<Unit> Handle(DidOpenTextDocumentParams notification, CancellationToken token)
+    public override Task<Unit> Handle(DidOpenTextDocumentParams notification, CancellationToken token)
     {
         DocumentUri uri = notification.TextDocument.Uri;
-
-        // Load scoped configuration for this document
-        var config = await _configuration.GetScopedConfiguration(uri, token);
-        var section = config.GetSection("shaderlab");
-        var options = ReadOptions(section);
 
         string text = notification.TextDocument.Text;
         _workspace.Init(uri);
@@ -77,7 +72,7 @@ public class TextDocumentSyncHandler : TextDocumentSyncHandlerBase
         _symbolIndex.UpdateFile(filePath, text);
 
         _logger.LogDebug("didOpen: {Path}", uri.Path);
-        return Unit.Value;
+        return Unit.Task;
     }
 
     /// <summary>
@@ -249,35 +244,4 @@ public class TextDocumentSyncHandler : TextDocumentSyncHandlerBase
         });
     }
 
-    /// <summary>
-    /// Read ServerOptions from configuration section without relying on Microsoft.Extensions.Configuration.Binder.
-    /// </summary>
-    private static ServerOptions ReadOptions(IConfigurationSection section)
-    {
-        return new ServerOptions
-        {
-            Completion = new CompletionOptions
-            {
-                Basic = GetBool(section, "Completion:Basic", true),
-                Unity = GetBool(section, "Completion:Unity", true),
-                Urp = GetBool(section, "Completion:Urp", true),
-                Word = GetBool(section, "Completion:Word", false)
-            },
-            Analysis = new AnalysisOptions
-            {
-                Semantic = GetBool(section, "Analysis:Semantic", true)
-            },
-            Engine = new EngineOptions
-            {
-                UnityEditorPath = section["Engine:UnityEditorPath"]
-            }
-        };
-    }
-
-    private static bool GetBool(IConfiguration section, string key, bool defaultValue)
-    {
-        var value = section[key];
-        if (value == null) return defaultValue;
-        return bool.TryParse(value, out var result) ? result : defaultValue;
-    }
 }
