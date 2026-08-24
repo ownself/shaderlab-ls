@@ -22,7 +22,17 @@
 
 ## 构建
 
-### 开发构建
+### v2 工程基线
+
+```bash
+dotnet restore ShaderLab.V2.sln
+dotnet build ShaderLab.V2.sln --no-restore
+dotnet test ShaderLab.V2.sln --no-build
+```
+
+v2 生产代码位于 `src/`，测试位于 `tests-v2/`。当前仅完成 Phase 0 的工程与边界基线；stdio JSON-RPC host 将在后续 Phase 0 slice 接入。
+
+### Legacy 开发构建
 
 ```bash
 cd Server
@@ -30,7 +40,9 @@ dotnet build
 dotnet run
 ```
 
-### 发布 (自包含独立二进制)
+`Server/` 已冻结，变更范围见 [legacy 冻结策略](docs/legacy-policy.md)。
+
+### Legacy 发布 (自包含独立二进制)
 
 ```bash
 # Windows
@@ -91,6 +103,8 @@ require('lspconfig').shaderlab_ls.setup {
 | 文档 | 说明 |
 | ------ | ------ |
 | [docs/v2-rewrite-development-plan.md](docs/v2-rewrite-development-plan.md) | v2 从零重写架构、阶段计划、ToDo 与验收标准 |
+| [docs/adr/README.md](docs/adr/README.md) | v2 Architecture Decision Records |
+| [docs/legacy-policy.md](docs/legacy-policy.md) | Legacy 冻结和例外策略 |
 | [docs/implementation-plan.md](docs/implementation-plan.md) | Legacy 实现计划（历史参考） |
 | [docs/01-basic-foundation-setup.md](docs/01-basic-foundation-setup.md) | Legacy 基础工程框架任务清单 |
 

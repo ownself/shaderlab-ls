@@ -515,12 +515,12 @@ WorkspaceSnapshot
 
 #### 工程和边界
 
-- [ ] 新建 `ShaderLab.V2.sln` 及五个生产项目；
-- [ ] 新建对应 `net8.0` 测试项目；
-- [ ] 添加 `Directory.Build.props`，统一 nullable、warnings、deterministic build；
-- [ ] 冻结 legacy：只接受阻塞性修复，不再添加语义功能；
-- [ ] 建立 ADR：重写决策、项目依赖、NativeAOT、snapshot 模型；
-- [ ] 添加架构测试，禁止 Core 引用 Protocol/Server。
+- [x] 新建 `ShaderLab.V2.sln` 及五个生产项目；
+- [x] 新建对应 `net8.0` 测试项目；
+- [x] 添加 `Directory.Build.props`，统一 nullable、warnings、deterministic build；
+- [x] 冻结 legacy：只接受阻塞性修复，不再添加语义功能；
+- [x] 建立 ADR：重写决策、项目依赖、NativeAOT、snapshot 模型；
+- [x] 添加架构测试，禁止 Core 引用 Protocol/Server。
 
 #### JSON-RPC/LSP Spike
 
@@ -1140,11 +1140,11 @@ v2 成为仓库和 Release 的默认可执行程序；legacy 不再接收功能�
 
 这是进入开发后的推荐执行顺序：
 
-1. [ ] 创建 `ShaderLab.V2.sln`；
-2. [ ] 创建五个生产项目和测试项目；
-3. [ ] 统一测试目标为 `net8.0`；
-4. [ ] 添加 build/analyzer/AOT 公共配置；
-5. [ ] 写 ADR-0001、0002、0003；
+1. [x] 创建 `ShaderLab.V2.sln`；
+2. [x] 创建五个生产项目和测试项目；
+3. [x] 统一测试目标为 `net8.0`；
+4. [x] 添加 build/analyzer/AOT 公共配置；
+5. [x] 写 ADR-0001、0002、0003；
 6. [ ] 实现 byte-based `Content-Length` reader；
 7. [ ] 实现 single-writer response queue；
 8. [ ] 建立 `System.Text.Json` source-generated context；

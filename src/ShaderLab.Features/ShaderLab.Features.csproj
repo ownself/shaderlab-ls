@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>ShaderLab.Features</RootNamespace>
+    <AssemblyName>ShaderLab.Features</AssemblyName>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ShaderLab.Workspace\ShaderLab.Workspace.csproj" />
+  </ItemGroup>
+</Project>
