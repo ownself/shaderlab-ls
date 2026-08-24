@@ -4,10 +4,12 @@
 
 基于 LSP (Language Server Protocol) 协议，可被 Neovim、VSCode、Emacs 等任意 LSP 客户端集成。
 
+> 当前 `Server/` 为 legacy 实现。新的 NativeAOT、Parser/Binder 驱动架构及可验收阶段计划参见 [v2 从零重写开发计划](docs/v2-rewrite-development-plan.md)。
+
 ## 功能
 
 | 功能 | 状态 |
-|------|------|
+| ------ | ------ |
 | 文档同步 (打开/变更/关闭) | ✅ Phase 1 |
 | 代码补全 (HLSL/Unity/URP) | 🚧 Phase 1.2 |
 | 悬停提示 | 🚧 Phase 1.2 |
@@ -87,15 +89,15 @@ require('lspconfig').shaderlab_ls.setup {
 ## 文档
 
 | 文档 | 说明 |
-|------|------|
-| [docs/implementation-plan.md](docs/implementation-plan.md) | 整体实现计划与架构设计 |
-| [docs/01-basic-foundation-setup.md](docs/01-basic-foundation-setup.md) | 基础工程框架搭建任务清单 |
+| ------ | ------ |
+| [docs/v2-rewrite-development-plan.md](docs/v2-rewrite-development-plan.md) | v2 从零重写架构、阶段计划、ToDo 与验收标准 |
+| [docs/implementation-plan.md](docs/implementation-plan.md) | Legacy 实现计划（历史参考） |
+| [docs/01-basic-foundation-setup.md](docs/01-basic-foundation-setup.md) | Legacy 基础工程框架任务清单 |
 
 ## 技术栈
 
-- C# (.NET 8) + NativeAOT
-- OmniSharp.Extensions.LanguageServer (LSP 框架)
-- Serilog (结构化日志)
+- Legacy：C#/.NET 8、OmniSharp.Extensions.LanguageServer、Serilog
+- v2 目标：C#/.NET 8、NativeAOT、自实现有限 JSON-RPC/LSP、System.Text.Json Source Generation
 
 ## 许可
 

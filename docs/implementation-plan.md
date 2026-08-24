@@ -1,7 +1,10 @@
 # shaderlab-ls — ShaderLab Language Server 实现计划
 
+**Legacy notice：** 本文档描述的是现有实现路线，已不再作为新增语义功能的开发基线。新的从零重写架构、阶段任务和验收标准请参见 [v2 从零重写开发计划](v2-rewrite-development-plan.md)。
+
 > 独立可执行 LSP Server，使用 .NET 8+ 开发  
 > 设计参考:
+>
 > - VSCode 插件分析: `../vscode-unitylabshader-docs/`（算法 spec）
 > - 参考 LSP 实现: `../shader-language-server/`（C# 骨架）
 > - 参考实现拆解文档: `../shader-language-server-docs/`（架构分析 + 源码说明 + 设计评价）
@@ -60,7 +63,7 @@ Neovim / VSCode / Emacs / ...  (任何 LSP 客户端)
 ## 技术栈
 
 | 组件 | 选型 | 说明 |
-|------|------|------|
+| ------ | ------ | ------ |
 | 语言 | C# (.NET 8+) | |
 | LSP 框架 (Phase 1-2) | `OmniSharp.Extensions.LanguageServer` 0.19.7 | 临时方案：成熟稳定，提供 Handler 基类和 JSON-RPC 传输，但依赖 DryIoc + Newtonsoft.Json，不支持 NativeAOT |
 | LSP 框架 (Phase 5 目标) | 自实现 JSON-RPC + LSP 类型 | 约 600 行代码替换 OmniSharp，基于 System.Text.Json + System.IO.Pipelines，完全 AOT 兼容 |
@@ -126,7 +129,7 @@ shaderlab-ls/
 ## 实现优先级
 
 | 优先级 | 功能 | 难度 | 依赖 |
-|--------|------|------|------|
+| -------- | ------ | ------ | ------ |
 | **P0** | 代码补全 | 中 | 内建数据 JSON |
 | **P0** | 悬停提示 | 中 | 内建数据 JSON |
 | **P0** | 签名帮助 | 低 | 函数重载签名数据 |
@@ -158,17 +161,20 @@ TextDocumentSyncHandler: 文档打开/变更/关闭
 ```
 
 **可直接复用的组件**：
+
 - `BufferService` — 线程安全的 ConcurrentDictionary 缓冲管理（参考 [缓冲区系统](../shader-language-server-docs/buffer-system.md)）
 - OmniSharp Handler 注册模式（参考 [Handler 详解](../shader-language-server-docs/handlers.md)）
 - `Workspace` / `ProjectInfo` 管理模型（参考 [入口与服务](../shader-language-server-docs/entry-and-services.md)）
 
 **需要重新设计的部分**：
+
 - 数据层：`.def` 自定义格式 → JSON EmbeddedResource（AOT 友好，参考 [数据层详解](../shader-language-server-docs/data-layer.md) 中的设计评价）
 - 模型映射：反射 `[DefinationKey]` → Source Generator 或手动映射
 - .NET 7 → .NET 8 + NativeAOT
 - 搜索：`RipgrepService` → `SearchService`（rg 优先，无 rg 时内置遍历+正则）
 
 **改动项**：
+
 - 升级到 .NET 8
 - 文档 selector 覆盖 `.shader`, `.cginc`, `.hlsl`, `.compute`, `.cg`
 - LanguageId 统一为 `shaderlab`
@@ -196,6 +202,7 @@ IDataProvider 接口
 ```
 
 **内建 JSON 数据来源**：
+
 - HLSL 函数：`shader-language-server` 的 `.def` 文件 → 工具转 JSON（已有完整重载）
 - Unity 变量/函数/宏：`vscode-unitylabshader` 的 `unityGlobals.ts` → 转 JSON
 - URP：同上
@@ -207,6 +214,7 @@ IDataProvider 接口
 **参考**：`vscode-unitylabshader` 的 `completionProvider.ts`
 
 核心功能：
+
 ```csharp
 public CompletionList GenerateCompletions(CompletionParams request, ServerOptions options)
 {
@@ -231,6 +239,7 @@ public CompletionList GenerateCompletions(CompletionParams request, ServerOption
 ```
 
 **排序算法**（移植自 VSCode 插件的 `calculateMatchScore`）:
+
 ```
 优先级: sortKey 格式 {score}_{length}_{name}
   00_: 完全匹配（大小写一致）
@@ -297,6 +306,7 @@ public SignatureHelp? GenerateSignatureHelp(SignatureHelpParams request)
 ### 2.1 转到定义 (DefinitionHandler)
 
 **四层查找策略**：
+
 ```
 1. 局部变量查找 (函数参数 → 缓存 → 文档正则)
 2. 结构体成员类型跳转 (foo.bar → 跳转到 struct foo 定义)
@@ -525,6 +535,7 @@ services.AddSingleton<IDataProvider>(sp =>
 ```
 
 **要点**：
+
 - `UnityEditorPath` 未设置 → 仅使用 `StaticBuiltinData`（当前行为不变）
 - `UnityEditorPath` 设置了但路径不存在 → 日志 warning + 回退到 `StaticBuiltinData`
 - 动态数据同名字段覆盖静态数据（如 `UnityCG.cginc` 版的 `UnityObjectToClipPos` 函数签名比静态 JSON 更准确/完整）
@@ -532,7 +543,7 @@ services.AddSingleton<IDataProvider>(sp =>
 ### 4.4 性能考虑
 
 | 指标 | 预估 |
-|------|------|
+| ------ | ------ |
 | CGIncludes 文件数 | ~100 个 `.cginc` |
 | 解析出的函数 | ~1500–2500 个 |
 | 解析出的宏 | ~500–1000 个 |
@@ -545,6 +556,7 @@ services.AddSingleton<IDataProvider>(sp =>
 ### 4.5 与现有功能的配合
 
 解析出的 CGIncludes 函数自动集成到：
+
 - **CompletionHandler** → 补全列表（Unity 类别，与静态 JSON 数据同优先级）
 - **HoverHandler** → hover 显示函数签名 + 来源文件
 - **SignatureHelpHandler** → 参数位置提示（含完整重载签名）
@@ -578,13 +590,14 @@ require('lspconfig').shaderlab_ls.setup {
 Phase 1-2 使用 OmniSharp 0.19.7 作为 LSP 协议层，但存在以下问题...
 
 | 问题 | 影响 |
-|------|------|
+| ------ | ------ |
 | DryIoc 使用运行时反射 | 无法 NativeAOT（`UndefinedMethodWhenGettingTheSingleMethod` 崩溃） |
 | Newtonsoft.Json 11.0.2 传递依赖 | 15 万行额外代码，AOT 不兼容 |
 | System.Reactive + MediatR 传递依赖 | 增大二进制体积 |
 | 自包含单文件 ~70MB | 分发不便，冷启动 ~300ms |
 
 OmniSharp 实际承担的工作量很小：
+
 - **JSON-RPC 传输**（stdio + Content-Length 帧）— 约 120 行
 - **LSP 类型模型**（Position、Range、CompletionItem 等 ~30 个类型）— 约 300 行
 - **消息分发**（根据 method 路由到 Handler）— 约 200 行
@@ -609,6 +622,7 @@ async Task WriteMessageAsync(object content, CancellationToken ct);
 ```
 
 技术要点：
+
 - 使用 `System.Text.Json` 进行序列化/反序列化
 - 通过 Source Generator (`JsonSerializerContext`) 获得 AOT 安全
 - `PipeReader`/`PipeWriter` 实现高效异步 I/O
@@ -621,6 +635,7 @@ Protocol/
 ```
 
 策略：
+
 - **不**实现完整的 LSP 规范所有类型
 - 仅定义 `shaderlab-ls` 实际使用的类型（Position、Range、CompletionItem、Hover、Location 等）
 - 类型按 LSP 规范 3.17 版本定义，根据需要逐步扩充
@@ -704,6 +719,7 @@ Serilog.Sinks.File             Serilog.Sinks.File
 在 **Phase 2 所有导航/分析功能完成后、Phase 3 符号索引之前** 执行。
 
 理由：
+
 - Phase 1-2 的 Handler 业务逻辑与 OmniSharp 基类耦合度最低（仅同步/补全/悬停/签名 4 个 Handler）
 - 此时我们对 LSP 协议的实际需求已充分暴露，自实现时可按需精确建模
 - Phase 3（符号索引 等）可受益于更轻量的协议层和可选 AOT
@@ -715,14 +731,17 @@ Serilog.Sinks.File             Serilog.Sinks.File
 以下功能当前不在实现计划中，留待未来有实际需求时再评估：
 
 ### 变体分析 (VariantAnalyzer)
+>
 > 专项功能，需要深入理解 Unity Shader 变体机制（`#pragma multi_compile` / `shader_feature`），
 > 变体数的计算和阈值设定与实际项目结构高度相关，后续需进一步分析再做计划和实现。
 
 ### 移动端分析 (MobileAnalyzer)
+>
 > 专项功能，需要梳理各移动平台（ES3.0/3.1、Metal、Vulkan）的 API 支持矩阵，
 > 规则数据量大且需持续维护，后续进一步分析后再做计划和实现。
 
 ### Unreal Shader 支持
+>
 > 很长一段时间不会用到 Unreal 材质系统（`.usf`/`.ush`），且 Unreal 的 Shader 编译管线与 Unity 差异较大，
 > 未来需要时再独立调研和开发。
 
@@ -754,12 +773,14 @@ Serilog.Sinks.File             Serilog.Sinks.File
 ## 编译与分发
 
 ### 开发构建
+
 ```bash
 dotnet build
 dotnet run
 ```
 
 ### 发布构建 (Phase 1-2: 自包含单文件)
+
 ```bash
 # Windows
 dotnet publish -c Release -r win-x64
@@ -780,6 +801,7 @@ dotnet publish -c Release -r osx-x64
 > 待 Phase 5 协议层自实现替换后切换 NativeAOT，届时二进制约 10-15MB。
 
 ### 发布构建 (Phase 5 目标: NativeAOT)
+
 ```bash
 # Windows
 dotnet publish -c Release -r win-x64 -p:PublishAot=true
@@ -796,6 +818,7 @@ dotnet publish -c Release -r osx-arm64 -p:PublishAot=true
 ### CI/CD 自动构建矩阵
 
 `.github/workflows/release.yml`:
+
 ```yaml
 strategy:
   matrix:
@@ -810,7 +833,7 @@ steps:
 ## 设计参考
 
 | 参考资料 | 路径 | 用途 |
-|---------|------|------|
+| --------- | ------ | ------ |
 | VSCode 插件分析文档 | `../vscode-unitylabshader-docs/` | 每个功能的算法 spec: 补全排序、语义分析、Hover、导航、重命名等 |
 | VSCode 插件源码 | `../vscode-unitylabshader/src/` | 原始 TypeScript 实现 |
 | 参考 LSP 实现源码 | `../shader-language-server/` | 原始 C# 源码 |
@@ -823,6 +846,7 @@ steps:
 | 　└ 入口与服务 | `../shader-language-server-docs/entry-and-services.md` | Program.cs 启动流程、DI 注册、Workspace/ProjectInfo |
 
 具体功能的算法细节参见对应分析文档：
+
 - 补全排序 + 上下文感知: `../vscode-unitylabshader-docs/code-completion.md`
 - 悬停提示 + 类型推断: `../vscode-unitylabshader-docs/hover-provider.md`
 - 定义跳转 + 引用查找: `../vscode-unitylabshader-docs/symbol-navigation.md`
