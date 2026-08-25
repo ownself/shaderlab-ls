@@ -524,33 +524,33 @@ WorkspaceSnapshot
 
 #### JSON-RPC/LSP Spike
 
-- [ ] 实现 `Content-Length` frame reader/writer；
-- [ ] 实现 request、notification、response、error envelope；
-- [ ] 实现显式 method router；
-- [ ] 实现单 writer channel；
-- [ ] 实现 request cancellation map；
-- [ ] 实现 `initialize/initialized/shutdown/exit`；
-- [ ] 实现最小 server capabilities；
-- [ ] 配置 `JsonSerializerContext`；
-- [ ] 确保日志不写 stdout；
-- [ ] 添加异常边界，单个 Handler 失败只返回 JSON-RPC error。
+- [x] 实现 `Content-Length` frame reader/writer；
+- [x] 实现 request、notification、response、error envelope；
+- [x] 实现显式 method router；
+- [x] 实现单 writer channel；
+- [x] 实现 request cancellation map；
+- [x] 实现 `initialize/initialized/shutdown/exit`；
+- [x] 实现最小 server capabilities；
+- [x] 配置 `JsonSerializerContext`；
+- [x] 确保日志不写 stdout；
+- [x] 添加异常边界，单个 Handler 失败只返回 JSON-RPC error。
 
 #### E2E Harness 和 CI
 
-- [ ] 用 C# 测试进程启动 server 并发送 raw LSP frames；
-- [ ] 覆盖分片输入、粘包、连续帧、UTF-8 body、错误长度；
-- [ ] 覆盖 number/string id、未知 method、取消请求；
-- [ ] 添加 Windows/Linux/macOS build matrix；
-- [ ] 添加至少 `win-x64` 的 NativeAOT smoke，随后扩展全部 RID。
+- [x] 用 C# 测试进程启动 server 并发送 raw LSP frames；
+- [x] 覆盖分片输入、粘包、连续帧、UTF-8 body、错误长度；
+- [x] 覆盖 number/string id、未知 method、取消请求；
+- [x] 添加 Windows/Linux/macOS build matrix；
+- [x] 添加至少 `win-x64` 的 NativeAOT smoke，随后扩展全部 RID。
 
 ### 验收测试
 
-- [ ] `initialize → initialized → shutdown → exit` transcript 完整通过；
-- [ ] NativeAOT 二进制能响应 initialize，不发生反射/DryIoc 崩溃；
-- [ ] 100 个并发 echo 测试响应 JSON 不交叉；
-- [ ] 取消一个长请求不会影响其他请求；
-- [ ] stdout 中每个字节都属于合法 LSP frame；
-- [ ] malformed frame 产生受控退出或协议错误，不出现未处理异常堆栈污染 stdout。
+- [x] `initialize → initialized → shutdown → exit` transcript 完整通过；
+- [x] NativeAOT 二进制能响应 initialize，不发生反射/DryIoc 崩溃；
+- [x] 100 个并发 echo 测试响应 JSON 不交叉；
+- [x] 取消一个长请求不会影响其他请求；
+- [x] stdout 中每个字节都属于合法 LSP frame；
+- [x] malformed frame 产生受控退出或协议错误，不出现未处理异常堆栈污染 stdout。
 
 ### 阶段出口
 
@@ -1145,12 +1145,12 @@ v2 成为仓库和 Release 的默认可执行程序；legacy 不再接收功能�
 3. [x] 统一测试目标为 `net8.0`；
 4. [x] 添加 build/analyzer/AOT 公共配置；
 5. [x] 写 ADR-0001、0002、0003；
-6. [ ] 实现 byte-based `Content-Length` reader；
-7. [ ] 实现 single-writer response queue；
-8. [ ] 建立 `System.Text.Json` source-generated context；
-9. [ ] 实现 initialize/shutdown/exit；
-10. [ ] 建立 raw transcript E2E harness；
-11. [ ] 发布并运行第一个 NativeAOT smoke；
+6. [x] 实现 byte-based `Content-Length` reader；
+7. [x] 实现 single-writer response queue；
+8. [x] 建立 `System.Text.Json` source-generated context；
+9. [x] 实现 initialize/shutdown/exit；
+10. [x] 建立 raw transcript E2E harness；
+11. [x] 发布并运行第一个 NativeAOT smoke；
 12. [ ] 实现 `SourceText` 和 UTF-16 line map；
 13. [ ] 实现 incremental `TextChange`；
 14. [ ] 定义通用 token/trivia/diagnostic；

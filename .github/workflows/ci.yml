@@ -8,8 +8,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    name: Build & Publish (${{ matrix.runtime }})
+  legacy-build:
+    name: Legacy Build & Publish (${{ matrix.runtime }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -20,9 +20,9 @@ jobs:
           - runtime: linux-x64
             os: ubuntu-latest
           - runtime: osx-arm64
-            os: macos-latest
+            os: macos-15
           - runtime: osx-x64
-            os: macos-13
+            os: macos-15-intel
 
     defaults:
       run:
@@ -35,7 +35,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: "8.0.x"
 
       - name: Restore dependencies
         run: dotnet restore
@@ -43,8 +43,8 @@ jobs:
       - name: Build (Debug)
         run: dotnet build --no-restore -c Debug
 
-      - name: Publish (NativeAOT)
-        run: dotnet publish --no-restore -c Release -r ${{ matrix.runtime }} -p:PublishAot=true
+      - name: Publish (legacy self-contained)
+        run: dotnet publish -c Release -r ${{ matrix.runtime }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -52,4 +52,61 @@ jobs:
           name: shaderlab-ls-${{ matrix.runtime }}
           path: |
             Server/shaderlab-ls/bin/Release/net8.0/${{ matrix.runtime }}/publish/*
+          if-no-files-found: error
+
+  v2-build:
+    name: v2 NativeAOT & Transcript (${{ matrix.runtime }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runtime: win-x64
+            os: windows-latest
+            ext: .exe
+          - runtime: linux-x64
+            os: ubuntu-latest
+            ext: ""
+          - runtime: osx-arm64
+            os: macos-15
+            ext: ""
+          - runtime: osx-x64
+            os: macos-15-intel
+            ext: ""
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore v2
+        run: dotnet restore ShaderLab.V2.sln
+
+      - name: Build v2
+        run: dotnet build ShaderLab.V2.sln --no-restore -c Debug
+
+      - name: Test managed v2
+        run: dotnet test ShaderLab.V2.sln --no-build --no-restore -c Debug
+
+      - name: Publish v2 NativeAOT
+        run: dotnet publish src/ShaderLab.Server/ShaderLab.Server.csproj -c Release -r ${{ matrix.runtime }} -o artifacts/v2/${{ matrix.runtime }}
+
+      - name: Run raw transcript against NativeAOT executable
+        shell: bash
+        env:
+          SHADERLAB_SERVER_EXECUTABLE: ${{ github.workspace }}/artifacts/v2/${{ matrix.runtime }}/shaderlab-ls${{ matrix.ext }}
+        run: >-
+          dotnet test tests-v2/ShaderLab.Server.E2E/ShaderLab.Server.E2E.csproj
+          --no-build --no-restore -c Debug
+          --filter FullyQualifiedName~JsonRpcServerTranscriptTests
+
+      - name: Upload v2 NativeAOT artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shaderlab-ls-v2-${{ matrix.runtime }}
+          path: artifacts/v2/${{ matrix.runtime }}/shaderlab-ls${{ matrix.ext }}
           if-no-files-found: error

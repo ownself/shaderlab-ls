@@ -2,10 +2,17 @@ namespace ShaderLab.Server;
 
 internal static class Program
 {
-    public static int Main()
+    public static Task<int> Main(string[] args)
     {
-        // The stdio protocol host is introduced by the next Phase 0 slice.
-        // Until then the process must not emit non-LSP data to stdout.
-        return 0;
+        // Test-only routes are never exposed unless the harness opts in explicitly.
+        bool enablePhase0TestRoutes = args.Contains(
+            "--phase0-test-mode",
+            StringComparer.Ordinal);
+
+        return ShaderLabServerHost.RunAsync(
+            Console.OpenStandardInput(),
+            Console.OpenStandardOutput(),
+            enablePhase0TestRoutes,
+            message => Console.Error.WriteLine(message));
     }
 }

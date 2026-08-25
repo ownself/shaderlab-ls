@@ -5,11 +5,11 @@
     <RootNamespace>ShaderLab.Server</RootNamespace>
     <AssemblyName>shaderlab-ls</AssemblyName>
     <IsAotCompatible>true</IsAotCompatible>
-    <PublishAot>true</PublishAot>
-    <SelfContained>true</SelfContained>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PublishAot>true</PublishAot>
+    <SelfContained>true</SelfContained>
     <StripSymbols>true</StripSymbols>
   </PropertyGroup>
 

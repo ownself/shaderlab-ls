@@ -30,7 +30,7 @@ dotnet build ShaderLab.V2.sln --no-restore
 dotnet test ShaderLab.V2.sln --no-build
 ```
 
-v2 生产代码位于 `src/`，测试位于 `tests-v2/`。当前仅完成 Phase 0 的工程与边界基线；stdio JSON-RPC host 将在后续 Phase 0 slice 接入。
+v2 生产代码位于 `src/`，测试位于 `tests-v2/`。Phase 0 的工程边界和 NativeAOT stdio JSON-RPC/LSP spike 已完成；Phase 1 将接入文本模型、文档同步和 ShaderLab 宿主前端。
 
 ### Legacy 开发构建
 
