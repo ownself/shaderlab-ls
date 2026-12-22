@@ -1,0 +1,39 @@
+# Route A: Program contexts and incremental reuse
+
+Status: production opt-in implementation, partial acceptance; independent review required. No Complete claim. Public repository/synthetic fixtures only. Existing work including six packages.lock.json changes preserved; no staging/commits or user-process/commercial access.
+
+## Actual changes
+
+- onDemand semantic cache identity is now `(normalized consumer path, Program ordinal)` inside one configuration-owned index instance, guarded by full owning snapshot equality and captured dependency validation. Ordinals are snapshot-local, not persistent IDs. HlslEntryPlan remains the authoritative shared HLSL/CG visibility model; original segments are never concatenated into artificial coordinates. RoutedReferencePostings can build one selected Program. A selected Pass no longer builds sibling semantic contexts; selecting a shared declaration expands actual owners. Shared local targets with multiple context identities reject instead of guessing.
+- Added a host-only ShaderLab analysis constructor: discovery of Program plans does not parse/bind every embedded Pass. Ordinary feature analysis retains existing behavior. Plain HLSL host parsing remains eager.
+- Document overlay/change/close and watcher/rescan paths retain the completed onDemand instance when safe, increment the server output generation, rebuild bounded inventory and graph, reuse independently validated file summaries/edges, and retain independently validated semantic Program entries. Configuration/profile/environment changes still replace the whole instance, intentionally isolating identity. Dependency reads include missing paths and package metadata; summary reuse requires their freshness. Discovery-wide dependency budgets remain enforced.
+- Missed events still trigger full inventory/dependency validation at query and output. A stale query performs bounded rediscovery and returns Stale; the next request can use the recovered graph. Output validation does not silently refresh or permit stale sites.
+- One bounded active query aggregate accumulates exact authenticated sites and original snapshots across batches and semantic LRU eviction. Repeating the same URI/offset/includeDeclaration query is monotonic within an unchanged discovery snapshot. Processed consumers are skipped rather than rotating disjoint result subsets. Switching queries resets the aggregate (explicit eviction), as do events/recovery. Caps: 32768 sites, 16 Mi UTF-16 projected snapshots, 4096 processed Program/dependency entries, eight semantic contexts, 32 contexts/request. Overflow remains Partial/BudgetExceeded. All results remain Partial/ContextUnprocessed even after supported candidates are exhausted.
+- Independent headers still resolve through actual consumers if standalone analysis cannot select a posting; no unique-name guessing or potential-navigation proof. Rename and default strategy are unchanged.
+
+## Exact-set evidence
+
+`OnDemandReferenceIndexTests`: new Pass-isolation/shared-original-coordinate test; unchanged unrelated edit causes zero new semantic builds; dependency edit rebuilds exactly header+consumer; overlay close restores disk; rename changes only URI and delete removes consumer; missed watcher creation returns Stale then exact recovered set. Existing missing include creation/configuration identity/cancellation fixtures retained. Twelve consumers under two-build/eight-context limits now assert monotonic result sets and final exact full set, not merely union of disjoint answers. Protocol tests retain dependency and generation-at-output barriers; warm hit expectation changed from two to one because processed consumers need not be revisited.
+
+Full Debug: 2627 passed, zero failed/skipped. Release onDemand: 22 passed. These runs were repeated after exact aggregate/local-context guard changes; final dependency-wide budget adjustment is covered by subsequent final validation noted in the run artifact. `git diff --check` passed (newline warnings only); staged list empty. Initial protocol failures from changing reflection-visible RestartIndex signature were fixed by keeping the original zero-argument method and adding a separate core method; no failing test was deleted.
+
+## Long-consumer diagnosis and measurements
+
+Deterministic synthetic 50/200/700 global-declaration consumers call one shared header function. Before the change, 50 returns exact two sites, 200/700 return only declaration with BudgetExceeded. Inspection identifies strict routed call-site radix insertion budget 20000 and cumulative token budget 2048, not ambiguous symbol matching. Radix insertion traverses fixed depth 31 for each original token; 200 declarations already exhaust 20000 work units. onDemand alone now permits 8192 cumulative parsed tokens and 300000 call-site work (completion budget unchanged); legacy/current-document defaults are unchanged. All three now return exact declaration+call and remain Partial/Unsupported due conservative syntax closure. Cancellation/work budgets remain enforced.
+
+Illustrative single Debug process samples, not percentiles: before 50/200/700 query 76.056/17.205/38.172ms, context max 32.792/15.796/36.688ms. After (execution order 200/700/50) query 90.139/45.712/3.678ms, context max 32.405/44.077/2.488ms. JIT/order prevents causal latency comparisons; correctness improvement is exact-set evidence, not a speed claim. No raising limits to assert Complete or omit freshness IO.
+
+## Remaining limitations
+
+- Graph topology is conservatively reconstructed from reusable per-file edges after an inventory transaction; this is not a fully path-event-addressed graph patcher/reverse-closure scheduler. Full inventory IO at query/commit is intentionally retained. Event paths do not yet avoid checking all retained cache dependencies.
+- Owner snapshot changes invalidate every Program in that file even if another Pass changed. Program-scoped cache avoids unrelated Pass binding on selection, but host parsing/lexical name summaries remain file-level. Shared declaration selection may analyze multiple owners by design.
+- One active aggregate only; switching targets evicts prior progress. No multi-query durable coverage, Complete closure, byte-exact AST accounting, or all-configuration proof. Dependency snapshots retain bounded texts, not just hashes; maximum theoretical memory remains higher than tiny fixture measurements. Independent header ambiguous/macro/conditional targets can remain unresolved/Partial.
+- Synchronous contexts and recovery can take seconds; preemption/100ms gates are deferred per user authorization, not solved. No real-client/AOT/30-sample performance or commercial validation in this run. Existing unknown syntax/overload/macro/member limitations remain.
+- Dedicated protocol watcher rename/config-at-output expansion remains incomplete; direct exact-set lifecycle tests plus existing protocol generation/dependency barriers are evidence, not the full requested protocol matrix.
+
+Plan priority updated without checking whole RI milestones. Next review should inspect Program selection, aggregate source/dependency lifetime, and preserved-instance output generation before broader event-addressed graph optimization.
+
+
+## Subsequent audit correction checkpoint
+
+The production opened-Program fallback, conditional-header repeated selection and dependency retention across same-request LRU eviction were corrected and independently rerun evidence recorded in [Route A audit fixes](reference-modernization-program-audit-fixes.md). Earlier measurements/claims above are historical checkpoint evidence, not final protocol-path acceptance. Final full suite: 2630; focused Release: 37; fresh-directory native AOT publication and exact-set smoke passed. M0–M4 remain partial, M5 deferred, reviewer gate open.

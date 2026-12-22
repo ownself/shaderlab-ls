@@ -1,0 +1,30 @@
+AutoLight.cginc: UnsupportedSyntax=4, ExpectedToken=2
+EditorUIE.cginc: ExpectedToken=1
+SpeedTree8Common.cginc: UnsupportedSyntax=6
+SpeedTreeBillboardCommon.cginc: UnsupportedSyntax=3, ExpectedToken=3
+SpeedTreeCommon.cginc: UnsupportedSyntax=1
+SpeedTreeVertex.cginc: UnsupportedSyntax=1
+SpeedTreeWind.cginc: UnsupportedSyntax=15, ExpectedToken=17
+TerrainEngine.cginc: UnsupportedSyntax=4, ExpectedToken=2
+TerrainSplatmapCommon.cginc: UnsupportedSyntax=8, ExpectedToken=2
+UnityBuiltin2xTreeLibrary.cginc: UnsupportedSyntax=9, ExpectedToken=1
+UnityCG.cginc: UnsupportedSyntax=6, ExpectedToken=1
+UnityDeferredLibrary.cginc: UnsupportedSyntax=2, ExpectedToken=2
+UnityDeprecated.cginc: ExpectedToken=4, UnsupportedSyntax=5
+UnityGlobalIllumination.cginc: ExpectedToken=3
+UnityImageBasedLighting.cginc: ExpectedToken=24, UnsupportedSyntax=40
+UnityInstancing.cginc: UnsupportedSyntax=49
+UnityMetaPass.cginc: UnsupportedSyntax=3, ExpectedToken=1
+UnityShaderVariables.cginc: UnsupportedSyntax=38, ExpectedToken=7
+UnityShadowLibrary.cginc: UnsupportedSyntax=6
+UnitySprites.cginc: UnsupportedSyntax=13, ExpectedToken=1
+UnityStandardCore.cginc: ExpectedToken=13, UnsupportedSyntax=13
+UnityStandardCoreForwardSimple.cginc: UnsupportedSyntax=16, ExpectedToken=1
+UnityStandardInput.cginc: UnsupportedSyntax=1
+UnityStandardParticleEditor.cginc: UnsupportedSyntax=1
+UnityStandardParticleShadow.cginc: UnsupportedSyntax=8, ExpectedToken=13
+UnityStandardParticles.cginc: UnsupportedSyntax=6
+UnityStandardShadow.cginc: UnsupportedSyntax=11, ExpectedToken=9
+UnityStandardUtils.cginc: ExpectedToken=7, UnsupportedSyntax=1
+UnityUIE.cginc: UnsupportedSyntax=5, ExpectedToken=2
+SUMMARY files=50 clean=21 errors=391 warnings=0

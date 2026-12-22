@@ -1,0 +1,115 @@
+{
+  "name": "shaderlab-ls",
+  "displayName": "Unity ShaderLab / HLSL Language Server",
+  "description": "LSP support for Unity ShaderLab (.shader) and HLSL/Cg/Compute (.hlsl, .hlsli, .cginc, .cg, .compute) backed by shaderlab-ls.",
+  "version": "0.1.0",
+  "publisher": "shaderlab-ls",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "activationEvents": [
+    "onLanguage:shaderlab",
+    "onLanguage:hlsl"
+  ],
+  "main": "./src/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "shaderlab",
+        "aliases": ["ShaderLab", "Unity ShaderLab"],
+        "extensions": [".shader"],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "hlsl",
+        "aliases": ["HLSL", "Unity HLSL", "Cg"],
+        "extensions": [".hlsl", ".hlsli", ".cginc", ".cg", ".compute"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "shaderlab",
+        "scopeName": "source.shaderlab",
+        "path": "./syntaxes/shaderlab.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "shaderlab.rescanDependencies",
+        "title": "ShaderLab: Rescan Dependencies"
+      },
+      {
+        "command": "shaderlab.environmentStatus",
+        "title": "ShaderLab: Show Unity Environment Status"
+      },
+      {
+        "command": "shaderlab.setAnalysisProfile",
+        "title": "ShaderLab: Switch Analysis Profile"
+      },
+      {
+        "command": "shaderlab.setAnalysisVariant",
+        "title": "ShaderLab: Configure Analysis Variant"
+      },
+      {
+        "command": "shaderlab.restartServer",
+        "title": "ShaderLab: Restart Language Server"
+      }
+    ],
+    "configuration": {
+      "title": "ShaderLab LS",
+      "properties": {
+        "shaderlab.serverPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the ShaderLab.LanguageServer Native AOT executable (or .dll launched via dotnet)."
+        },
+        "shaderlab.diagnostics": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable ShaderLab and HLSL diagnostics."
+        },
+        "shaderlab.logLevel": {
+          "type": "string",
+          "enum": ["off", "warning", "info"],
+          "default": "warning",
+          "description": "Server log verbosity written to the Output channel."
+        },
+        "shaderlab.includes": {
+          "type": ["string", "object", "null"],
+          "default": "auto",
+          "description": "Include resolution mode: \"auto\" (Unity project detection), explicit configuration object, or null to disable."
+        },
+        "shaderlab.unity.analysisProfile": {
+          "type": "string",
+          "enum": ["editor", "symbolic"],
+          "default": "editor",
+          "description": "Unity preprocessor analysis profile."
+        },
+        "shaderlab.unity.analysisVariant": {
+          "type": ["object", "null"],
+          "default": null,
+          "description": "Optional explicit Unity analysis variant overrides (mode, defines, keywords)."
+        },
+        "shaderlab.unity.editorPaths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Absolute paths to Unity Editor installation roots, Unity.app bundles, or Unity executables."
+        },
+        "shaderlab.workspaceIndex": {
+          "type": ["object", "null"],
+          "default": null,
+          "description": "Optional workspace reference index configuration ({ roots, excludedSubtrees, editableRoots, strategy: \"onDemand\" | \"legacy\" })."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  }
+}

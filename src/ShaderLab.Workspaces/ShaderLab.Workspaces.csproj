@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\ShaderLab.Text\ShaderLab.Text.csproj" />
+    <ProjectReference Include="..\ShaderLab.Syntax\ShaderLab.Syntax.csproj" />
+    <ProjectReference Include="..\ShaderLab.Preprocessing\ShaderLab.Preprocessing.csproj" />
+    <ProjectReference Include="..\ShaderLab.Semantics\ShaderLab.Semantics.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+</Project>

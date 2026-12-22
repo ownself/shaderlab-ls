@@ -1,0 +1,18 @@
+AreaLighting.hlsl: ExpectedToken=14, UnsupportedSyntax=2
+BSDF.hlsl: UnsupportedSyntax=8
+Color.hlsl: ExpectedToken=8, UnsupportedSyntax=8
+Common.hlsl: UnsupportedSyntax=40
+CommonLighting.hlsl: ExpectedToken=5, UnsupportedSyntax=1
+EntityLighting.hlsl: ExpectedToken=48, UnsupportedSyntax=78
+Filtering.hlsl: ExpectedToken=11, UnsupportedSyntax=16
+ImageBasedLighting.hlsl: ExpectedToken=30, UnsupportedSyntax=42
+ParallaxMapping.hlsl: ExpectedToken=4, UnsupportedSyntax=5
+PerPixelDisplacement.hlsl: UnsupportedSyntax=10, ExpectedToken=26
+Sampling/SampleUVMappingInternal.hlsl: ExpectedToken=1, UnsupportedSyntax=1
+Sampling/SampleUVMappingNormalInternal.hlsl: ExpectedToken=10, UnsupportedSyntax=4
+SpaceTransforms.hlsl: ExpectedToken=14, UnsupportedSyntax=2
+Texture.hlsl: UnsupportedSyntax=111, ExpectedToken=79
+TextureStack.hlsl: UnsupportedSyntax=18, ExpectedToken=2
+UnityDOTSInstancing.hlsl: UnsupportedSyntax=36, ExpectedToken=1
+UnityInstancing.hlsl: UnsupportedSyntax=52
+SUMMARY files=50 clean=33 errors=687 warnings=0

@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <RootNamespace>ShaderLab.Protocol</RootNamespace>
-    <AssemblyName>ShaderLab.Protocol</AssemblyName>
-    <IsAotCompatible>true</IsAotCompatible>
-  </PropertyGroup>
-</Project>

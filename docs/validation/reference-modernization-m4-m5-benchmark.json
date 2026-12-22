@@ -1,0 +1,209 @@
+{
+  "runtime": "v26.13.0",
+  "platform": "win32 x64",
+  "cpu": "AMD Ryzen 9 5950X 16-Core Processor            ",
+  "samples": 30,
+  "results": [
+    {
+      "strategy": "onDemand",
+      "longFile": false,
+      "readyMs": 304.3659,
+      "coldMs": 102.50960000000003,
+      "warmMs": {
+        "n": 30,
+        "p50": 76.74379999999996,
+        "p95": 81.1354,
+        "max": 82.26710000000003
+      },
+      "discoveryProbeMs": {
+        "n": 8,
+        "p50": 0.5170999999999708,
+        "p95": 108.35360000000003,
+        "max": 108.35360000000003
+      },
+      "endProgress": {
+        "state": "discoveryReady",
+        "elapsedMs": 178,
+        "generation": 3,
+        "phase": "discovery",
+        "coverage": "Unknown",
+        "sources": 204,
+        "gaps": "None",
+        "reason": null,
+        "workingSetBytes": 44335104
+      },
+      "coldStatus": {
+        "scope": "agreed",
+        "state": "Partial",
+        "timingsMs": {
+          "discoveryStepMaxMs": 7.3498,
+          "discoveryMs": 96.80430000000008,
+          "contextBuildMaxMs": 4.9664,
+          "queryMs": 53.8856
+        },
+        "rejections": {
+          "semanticBuilds": 2,
+          "cacheHits": 0,
+          "cacheEvictions": 0,
+          "retainedContexts": 2,
+          "queryContexts": 2
+        },
+        "generation": 3,
+        "phase": "queryAnalysis",
+        "coverage": "Partial",
+        "gaps": "ContextUnprocessed, Unsupported",
+        "count": 2
+      },
+      "changedState": "Stale"
+    },
+    {
+      "strategy": "onDemand",
+      "longFile": true,
+      "readyMs": 627.5402999999997,
+      "coldMs": 122.31719999999996,
+      "warmMs": {
+        "n": 30,
+        "p50": 89.55090000000018,
+        "p95": 92.25459999999975,
+        "max": 93.02480000000014
+      },
+      "discoveryProbeMs": {
+        "n": 28,
+        "p50": 1.344000000000051,
+        "p95": 3.1035000000001673,
+        "max": 109.12710000000015
+      },
+      "endProgress": {
+        "state": "discoveryReady",
+        "elapsedMs": 492,
+        "generation": 3,
+        "phase": "discovery",
+        "coverage": "Unknown",
+        "sources": 204,
+        "gaps": "None",
+        "reason": null,
+        "workingSetBytes": 75227136
+      },
+      "coldStatus": {
+        "scope": "agreed",
+        "state": "Partial",
+        "timingsMs": {
+          "discoveryStepMaxMs": 7.4326,
+          "discoveryMs": 408.1099,
+          "contextBuildMaxMs": 7.2908,
+          "queryMs": 66.8984
+        },
+        "rejections": {
+          "semanticBuilds": 2,
+          "cacheHits": 0,
+          "cacheEvictions": 0,
+          "retainedContexts": 2,
+          "queryContexts": 2
+        },
+        "generation": 3,
+        "phase": "queryAnalysis",
+        "coverage": "Partial",
+        "gaps": "ContextUnprocessed, Unsupported",
+        "count": 2
+      },
+      "changedState": "Stale"
+    },
+    {
+      "strategy": "legacy",
+      "longFile": false,
+      "readyMs": 367.54150000000027,
+      "coldMs": 96.6842999999999,
+      "warmMs": {
+        "n": 30,
+        "p50": 77.09370000000035,
+        "p95": 84.11599999999999,
+        "max": 85.22369999999955
+      },
+      "discoveryProbeMs": {
+        "n": 12,
+        "p50": 0.8330999999998312,
+        "p95": 105.22980000000007,
+        "max": 105.22980000000007
+      },
+      "endProgress": {
+        "state": "finished",
+        "elapsedMs": 248,
+        "generation": 3,
+        "phase": "legacyBuild",
+        "coverage": "Unknown",
+        "sources": 204,
+        "gaps": "Unsupported",
+        "reason": null,
+        "workingSetBytes": 56053760
+      },
+      "coldStatus": {
+        "scope": "agreed",
+        "state": "Partial",
+        "timingsMs": {
+          "inventoryMs": 91.53129999999996,
+          "preprocessingMs": 10.078100000000001,
+          "structureAndBindingMs": 25.789799999999996,
+          "postingsMs": 4.990699999999998
+        },
+        "rejections": {
+          "Unsupported": 1
+        },
+        "generation": 3,
+        "phase": "queryAnalysis",
+        "coverage": "Partial",
+        "gaps": "Unsupported",
+        "count": 2
+      },
+      "changedState": "Stale"
+    },
+    {
+      "strategy": "legacy",
+      "longFile": true,
+      "readyMs": 5843.852800000001,
+      "coldMs": 96.44880000000012,
+      "warmMs": {
+        "n": 30,
+        "p50": 79.93410000000222,
+        "p95": 86.90409999999974,
+        "max": 87.95769999999902
+      },
+      "discoveryProbeMs": {
+        "n": 210,
+        "p50": 13.263999999999214,
+        "p95": 47.26440000000002,
+        "max": 107.21240000000034
+      },
+      "endProgress": {
+        "state": "finished",
+        "elapsedMs": 5714,
+        "generation": 3,
+        "phase": "legacyBuild",
+        "coverage": "Unknown",
+        "sources": 204,
+        "gaps": "Unsupported, BudgetExceeded",
+        "reason": null,
+        "workingSetBytes": 99692544
+      },
+      "coldStatus": {
+        "scope": "agreed",
+        "state": "Partial",
+        "timingsMs": {
+          "inventoryMs": 111.63109999999986,
+          "preprocessingMs": 876.9891,
+          "structureAndBindingMs": 3702.286899999999,
+          "postingsMs": 3.7199
+        },
+        "rejections": {
+          "Unsupported": 1,
+          "BudgetExceeded": 202
+        },
+        "generation": 3,
+        "phase": "queryAnalysis",
+        "coverage": "Partial",
+        "gaps": "Unsupported, BudgetExceeded",
+        "count": 2
+      },
+      "changedState": "Stale"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { compare } = require('./definition_suite.cjs');
+const loc = (file, line, start = 0, end = start + 3) => ({ uri: 'file:///sample/' + file, range: { start: { line, character: start }, end: { line, character: end } } });
+const a = loc('a.hlsl', 1), b = loc('b.hlsl', 2);
+assert.equal(compare([a], [a]), 'exact-target-match');
+assert.equal(compare([b, a], [a, b]), 'exact-target-match');
+assert.equal(compare([], [a]), 'missing-target');
+assert.equal(compare([b], [a]), 'wrong-target');
+assert.equal(compare([a], [a, b]), 'wrong-target');
+assert.equal(compare([a, b], [a]), 'wrong-target');
+assert.equal(compare([a, a], [a]), 'duplicate-target');
+assert.equal(compare([loc('a.hlsl', 1, 1)], [a]), 'wrong-target');
+assert.equal(compare([loc('a.hlsl', 1, 0, 4)], [a]), 'wrong-target');
+assert.throws(() => compare([{ targetUri: a.uri }], [a]));
+assert.throws(() => compare([loc('a.hlsl', 1, 4, 0)], [a]));
+console.log('Definition suite comparator: 11 checks passed');

@@ -1,0 +1,318 @@
+{
+  "schema": 1,
+  "status": "passed",
+  "revision": "6900200",
+  "configuration": "Release-NativeAOT",
+  "sdk": "not supplied",
+  "metadata": {},
+  "command_argv": [
+    "<repo>\\artifacts\\publish\\win-x64\\ShaderLab.LanguageServer.exe"
+  ],
+  "kind": "native",
+  "host": {
+    "os": "Windows-10-10.0.19045-SP0",
+    "machine": "AMD64",
+    "cpu": "AMD64 Family 23 Model 113 Stepping 0, AuthenticAMD",
+    "logical_cpu_count": 32
+  },
+  "artifact": {
+    "path": "<repo>\\artifacts\\publish\\win-x64\\ShaderLab.LanguageServer.exe",
+    "bytes": 4391424,
+    "sha256": "895437b0db11780c853bea57bfdebfecaf4a4887ac83ce377b579849c5df820b"
+  },
+  "artifact_size_scope": "single file only; managed DLL excludes runtime and dependencies; native excludes sidecars",
+  "samples": {
+    "cold_processes": 3,
+    "warm_pairs_per_process": 20
+  },
+  "runs": [
+    {
+      "spawn_to_initialize_ms": 16.178800025954843,
+      "first_definition_ms": 3.537900047376752,
+      "first_hover_ms": 0.7146999705582857,
+      "warm": {
+        "definition": {
+          "count": 20,
+          "samples_ms": [
+            0.6238000933080912,
+            0.6249001016840339,
+            0.6818999536335468,
+            0.6229999708011746,
+            0.6253001047298312,
+            0.6313000340014696,
+            0.615699915215373,
+            0.6127000087872148,
+            0.6324000423774123,
+            0.682000070810318,
+            0.620800070464611,
+            0.6090000970289111,
+            0.6153000285848975,
+            0.7466000970453024,
+            0.6306000286713243,
+            0.6373999640345573,
+            0.6330000469461083,
+            0.6492000538855791,
+            0.6282000103965402,
+            0.6336000515148044
+          ],
+          "median_ms": 0.6294000195339322,
+          "p95_nearest_rank_ms": 0.682000070810318,
+          "p95_note": "descriptive only; small sample"
+        },
+        "hover": {
+          "count": 20,
+          "samples_ms": [
+            0.7176999934017658,
+            0.6091000977903605,
+            0.7049000123515725,
+            0.6206999532878399,
+            0.6019000429660082,
+            0.6018000422045588,
+            0.618400052189827,
+            0.596800004132092,
+            0.6237999768927693,
+            0.7201000116765499,
+            0.6062999600544572,
+            0.6161000346764922,
+            0.6113999988883734,
+            0.6163000361993909,
+            0.6662000669166446,
+            0.645300024189055,
+            0.6463000318035483,
+            0.6214000750333071,
+            0.635799951851368,
+            0.6149999098852277
+          ],
+          "median_ms": 0.6195500027388334,
+          "p95_nearest_rank_ms": 0.7176999934017658,
+          "p95_note": "descriptive only; small sample"
+        }
+      },
+      "edit_to_versioned_diagnostics_ms": 1.9618000369518995,
+      "semantic_checks": "passed: every positive response exact; Unknown empty/null; restored exact",
+      "diagnostics_check": {
+        "status": "stable across versioned edit",
+        "count": 0
+      },
+      "memory_before_shutdown": {
+        "status": "measured",
+        "working_set_bytes": 16879616,
+        "peak_working_set_bytes": 16883712
+      },
+      "exit_code": 0,
+      "stderr": {
+        "total_bytes": 0,
+        "first_65536_bytes": ""
+      }
+    },
+    {
+      "spawn_to_initialize_ms": 13.260800042189658,
+      "first_definition_ms": 3.648800076916814,
+      "first_hover_ms": 0.7405000505968928,
+      "warm": {
+        "definition": {
+          "count": 20,
+          "samples_ms": [
+            0.6321999244391918,
+            0.6188999395817518,
+            0.8529999759048223,
+            0.6908000214025378,
+            0.6384999724105,
+            0.6138000171631575,
+            0.6072999676689506,
+            0.6128000095486641,
+            0.6272000027820468,
+            0.6416999967768788,
+            0.6036999402567744,
+            0.6402001017704606,
+            0.6213999586179852,
+            0.6170000415295362,
+            0.6736000068485737,
+            0.6064999615773559,
+            0.6117000011727214,
+            0.6161999190226197,
+            0.6196999456733465,
+            0.6174999289214611
+          ],
+          "median_ms": 0.6192999426275492,
+          "p95_nearest_rank_ms": 0.6908000214025378,
+          "p95_note": "descriptive only; small sample"
+        },
+        "hover": {
+          "count": 20,
+          "samples_ms": [
+            0.6967000663280487,
+            0.7667000172659755,
+            0.7003999780863523,
+            0.6526000797748566,
+            0.6032000528648496,
+            0.6241999799385667,
+            0.6441000150516629,
+            0.6055000703781843,
+            0.7504000095650554,
+            0.6476000417023897,
+            0.5957999965175986,
+            0.6122000049799681,
+            0.6946000503376126,
+            0.6755999056622386,
+            0.6295999046415091,
+            0.6269000004976988,
+            0.6127000087872148,
+            0.610099988989532,
+            0.6073000840842724,
+            0.668700085952878
+          ],
+          "median_ms": 0.636849959846586,
+          "p95_nearest_rank_ms": 0.7504000095650554,
+          "p95_note": "descriptive only; small sample"
+        }
+      },
+      "edit_to_versioned_diagnostics_ms": 1.8337999936193228,
+      "semantic_checks": "passed: every positive response exact; Unknown empty/null; restored exact",
+      "diagnostics_check": {
+        "status": "stable across versioned edit",
+        "count": 0
+      },
+      "memory_before_shutdown": {
+        "status": "measured",
+        "working_set_bytes": 16834560,
+        "peak_working_set_bytes": 16838656
+      },
+      "exit_code": 0,
+      "stderr": {
+        "total_bytes": 0,
+        "first_65536_bytes": ""
+      }
+    },
+    {
+      "spawn_to_initialize_ms": 13.13289999961853,
+      "first_definition_ms": 3.722699941135943,
+      "first_hover_ms": 0.7903999648988247,
+      "warm": {
+        "definition": {
+          "count": 20,
+          "samples_ms": [
+            0.677199917845428,
+            0.623099971562624,
+            0.7706999313086271,
+            0.8712999988347292,
+            0.6510000675916672,
+            0.708000035956502,
+            0.6261999951675534,
+            0.6600000197067857,
+            0.6550999823957682,
+            0.6180999334901571,
+            0.728099956177175,
+            0.6249999860301614,
+            0.6881000008434057,
+            0.6374999647960067,
+            0.6285000126808882,
+            0.6238999776542187,
+            0.6123000057414174,
+            0.6405999884009361,
+            0.6929999217391014,
+            0.6364000728353858
+          ],
+          "median_ms": 0.6458000279963017,
+          "p95_nearest_rank_ms": 0.7706999313086271,
+          "p95_note": "descriptive only; small sample"
+        },
+        "hover": {
+          "count": 20,
+          "samples_ms": [
+            0.6418999982997775,
+            0.6383000873029232,
+            1.0664000874385238,
+            0.9073000401258469,
+            0.834000064060092,
+            0.6772000342607498,
+            0.8442000253126025,
+            0.6762000266462564,
+            0.6358999526128173,
+            0.6427000043913722,
+            0.6504000630229712,
+            0.6215999601408839,
+            0.6871999939903617,
+            0.6162000354379416,
+            0.610099988989532,
+            0.6388000911101699,
+            0.6111999973654747,
+            0.6661000661551952,
+            0.658300006762147,
+            0.6129000103101134
+          ],
+          "median_ms": 0.6465500337071717,
+          "p95_nearest_rank_ms": 0.9073000401258469,
+          "p95_note": "descriptive only; small sample"
+        }
+      },
+      "edit_to_versioned_diagnostics_ms": 1.8485999898985028,
+      "semantic_checks": "passed: every positive response exact; Unknown empty/null; restored exact",
+      "diagnostics_check": {
+        "status": "stable across versioned edit",
+        "count": 0
+      },
+      "memory_before_shutdown": {
+        "status": "measured",
+        "working_set_bytes": 16846848,
+        "peak_working_set_bytes": 16850944
+      },
+      "exit_code": 0,
+      "stderr": {
+        "total_bytes": 0,
+        "first_65536_bytes": ""
+      }
+    }
+  ],
+  "fixture": {
+    "project_root": "<temp>\\shaderlab-measure-iq8zejy_",
+    "source": "Shader \"T\" {\nHLSLINCLUDE\n#include \"calls.hlsl\"\nfloat use() { return make().field; }\nENDHLSL\nSubShader { Pass { HLSLPROGRAM\nfloat a;\nENDHLSL\n} Pass { HLSLPROGRAM\nfloat b;\nENDHLSL\n} } }",
+    "header": "struct Left { float field; };\nstruct Right { int field; };\n#if defined(FEATURE)\nLeft make();\n#else\nRight make();\n#endif\n"
+  },
+  "aggregate": {
+    "spawn_to_initialize_ms": {
+      "count": 3,
+      "samples_ms": [
+        16.178800025954843,
+        13.260800042189658,
+        13.13289999961853
+      ],
+      "median_ms": 13.260800042189658,
+      "p95_nearest_rank_ms": 16.178800025954843,
+      "p95_note": "descriptive only; small sample"
+    },
+    "first_definition_ms": {
+      "count": 3,
+      "samples_ms": [
+        3.537900047376752,
+        3.648800076916814,
+        3.722699941135943
+      ],
+      "median_ms": 3.648800076916814,
+      "p95_nearest_rank_ms": 3.722699941135943,
+      "p95_note": "descriptive only; small sample"
+    },
+    "first_hover_ms": {
+      "count": 3,
+      "samples_ms": [
+        0.7146999705582857,
+        0.7405000505968928,
+        0.7903999648988247
+      ],
+      "median_ms": 0.7405000505968928,
+      "p95_nearest_rank_ms": 0.7903999648988247,
+      "p95_note": "descriptive only; small sample"
+    },
+    "edit_to_versioned_diagnostics_ms": {
+      "count": 3,
+      "samples_ms": [
+        1.9618000369518995,
+        1.8337999936193228,
+        1.8485999898985028
+      ],
+      "median_ms": 1.8485999898985028,
+      "p95_nearest_rank_ms": 1.9618000369518995,
+      "p95_note": "descriptive only; small sample"
+    }
+  }
+}

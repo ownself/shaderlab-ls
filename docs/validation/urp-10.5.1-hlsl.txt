@@ -1,0 +1,14 @@
+DeclareDepthTexture.hlsl: UnsupportedSyntax=4
+DeclareNormalsTexture.hlsl: UnsupportedSyntax=4
+DeclareOpaqueTexture.hlsl: UnsupportedSyntax=4
+Input.hlsl: UnsupportedSyntax=3
+Lighting.hlsl: UnsupportedSyntax=4, ExpectedToken=4
+MetaInput.hlsl: UnsupportedSyntax=3, ExpectedToken=1
+Particles.hlsl: ExpectedToken=7, UnsupportedSyntax=7
+SSAO.hlsl: UnsupportedSyntax=8
+Shadows.hlsl: UnsupportedSyntax=35, ExpectedToken=13
+SurfaceInput.hlsl: UnsupportedSyntax=19, ExpectedToken=7
+UnityGBuffer.hlsl: ExpectedToken=1
+UnityInput.hlsl: UnsupportedSyntax=38
+UniversalDOTSInstancing.hlsl: UnsupportedSyntax=40
+SUMMARY files=20 clean=7 errors=202 warnings=0

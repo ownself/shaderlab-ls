@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict');const {checks}=require('./check_editor_features.cjs');
+assert.deepEqual(checks([{label:'field'}],{labels:['field'],absentLabels:['hidden']}),[]);
+assert.equal(checks([{label:'hidden'}],{absentLabels:['hidden']}).length,1);
+assert.equal(checks(null,{present:true}).length,1);
+assert.deepEqual(checks({activeParameter:0},{subset:{activeParameter:0}}),[]);
+assert.equal(checks({activeParameter:1},{subset:{activeParameter:0}}).length,1);
+assert.equal(checks([1,1],{noDuplicates:true}).length,1);
+assert.equal(checks({contents:{value:'float x'}},{hoverIncludes:'int'}).length,1);
+assert.equal(checks([],{symbols:[{name:'Missing'}]}).length,1);
+console.log('8 editor feature comparator checks passed');

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Unity ShaderLab",
+  "scopeName": "source.shaderlab",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#preprocessor" },
+    { "include": "#shaderlab-keywords" },
+    { "include": "#hlsl-types" },
+    { "include": "#hlsl-keywords" },
+    { "include": "#numbers" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.double-slash.shaderlab", "match": "//.*$" },
+        { "name": "comment.block.shaderlab", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        { "name": "string.quoted.double.shaderlab", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.shaderlab", "match": "\\\\." }] }
+      ]
+    },
+    "preprocessor": {
+      "patterns": [
+        { "name": "meta.preprocessor.shaderlab", "match": "^\\s*#\\s*(include_with_pragmas|include|define|undef|pragma|if|ifdef|ifndef|elif|else|endif|error|warning|line|region|endregion)\\b" }
+      ]
+    },
+    "shaderlab-keywords": {
+      "patterns": [
+        { "name": "keyword.control.block.shaderlab", "match": "\\b(Shader|Properties|SubShader|Pass|GrabPass|UsePass|Tags|Stencil|Fallback|CustomEditor|CustomEditorForRenderPipeline|PackageRequirements|Dependency|HLSLPROGRAM|HLSLINCLUDE|ENDHLSL|CGPROGRAM|CGINCLUDE|ENDCG|GLSLPROGRAM|GLSLINCLUDE|ENDGLSL)\\b" },
+        { "name": "support.function.state.shaderlab", "match": "\\b(Cull|ZWrite|ZTest|ZClip|Blend|BlendOp|ColorMask|Offset|AlphaToMask|LOD|Name|Ref|ReadMask|WriteMask|Comp|CompFront|CompBack|Fail|ZFail|PassFront|PassBack|FailFront|FailBack|ZFailFront|ZFailBack|Lighting|AlphaTest)\\b" }
+      ]
+    },
+    "hlsl-types": {
+      "patterns": [
+        { "name": "storage.type.hlsl", "match": "\\b(void|bool|int|uint|half|float|double|min16float|min10float|min16int|min16uint)([1-4](x[1-4])?)?\\b" },
+        { "name": "support.type.resource.hlsl", "match": "\\b(Texture1D|Texture1DArray|Texture2D|Texture2DArray|Texture2DMS|Texture2DMSArray|Texture3D|TextureCube|TextureCubeArray|RWTexture1D|RWTexture2D|RWTexture3D|SamplerState|SamplerComparisonState|sampler2D|sampler3D|samplerCUBE|Buffer|RWBuffer|ByteAddressBuffer|RWByteAddressBuffer|StructuredBuffer|RWStructuredBuffer|AppendStructuredBuffer|ConsumeStructuredBuffer|ConstantBuffer|CBUFFER_START|CBUFFER_END|TEXTURE2D|SAMPLER)\\b" }
+      ]
+    },
+    "hlsl-keywords": {
+      "patterns": [
+        { "name": "keyword.control.hlsl", "match": "\\b(struct|cbuffer|tbuffer|if|else|for|while|do|switch|case|default|return|break|continue|discard|in|out|inout|static|const|uniform|extern|inline|groupshared|precise|nointerpolation|centroid|linear|noperspective|sample|true|false)\\b" }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        { "name": "constant.numeric.shaderlab", "match": "\\b(0[xX][0-9a-fA-F]+|[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?[fFhHuU]?)\\b" }
+      ]
+    }
+  }
+}

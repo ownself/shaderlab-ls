@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "shaderlab.preprocessing": {
+        "type": "Project",
+        "dependencies": {
+          "ShaderLab.Syntax": "[1.0.0, )",
+          "ShaderLab.Text": "[1.0.0, )"
+        }
+      },
+      "shaderlab.semantics": {
+        "type": "Project",
+        "dependencies": {
+          "ShaderLab.Preprocessing": "[1.0.0, )",
+          "ShaderLab.Syntax": "[1.0.0, )",
+          "ShaderLab.Text": "[1.0.0, )"
+        }
+      },
+      "shaderlab.syntax": {
+        "type": "Project",
+        "dependencies": {
+          "ShaderLab.Text": "[1.0.0, )"
+        }
+      },
+      "shaderlab.text": {
+        "type": "Project"
+      }
+    }
+  }
+}

@@ -1,41 +1,22 @@
-# --- .NET ---
-bin/
-obj/
+# .NET build and publish output
+**/bin/
+**/obj/
+artifacts/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+
+# Editor and machine-local configuration
+.vs/
+.idea/
 *.user
 *.suo
 *.userosscache
 *.sln.docstates
-*.userprefs
+shaderlab-ls.local.json
+.env
 
-# --- Build artifacts ---
-publish/
-out/
-artifacts/
-
-# --- Logs ---
-.log/
-*.log
-
-# --- IDE ---
-.vs/
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# --- OS ---
+# OS files
 .DS_Store
 Thumbs.db
-Desktop.ini
-
-# --- NuGet ---
-*.nupkg
-**/packages/*
-!**/packages/build/
-*.nuget.props
-*.nuget.targets
-
-# --- Coverlet ---
-TestResults/
-coverage.*.xml
