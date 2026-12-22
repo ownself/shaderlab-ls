@@ -83,6 +83,238 @@ namespace ShaderLab.LanguageServer.Analysis
 
         internal sealed record Result(CompletionList List, DependencySnapshot? Reads);
 
+        internal sealed record SignatureQueryResult(SignatureHelpResult SignatureHelp, DependencySnapshot? Reads);
+
+        private static readonly HashSet<string> NonCalleeKeywords = new(StringComparer.Ordinal)
+        {
+            "if", "else", "for", "while", "do", "switch", "case", "return", "sizeof", "typedef", "struct", "cbuffer", "tbuffer"
+        };
+
+        internal static SignatureQueryResult? QueryPhysicalSignatureHelp(
+            DocumentAnalysis analysis,
+            int offset,
+            DocumentStore documents,
+            WorkspaceFileProvider files,
+            IncludeConfiguration? configuration,
+            CancellationToken cancellation)
+        {
+            var parse = ParseAt(analysis, offset);
+            if (parse == null || IsSuppressed(parse, offset)) { return null; }
+            if (!TryFindEnclosingCall(parse, offset, out string calleeName, out int activeParameter)) { return null; }
+
+            var rawSignatures = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            bool hasLocalMacro = false;
+
+            void CollectFromSummary(FileSummary summary)
+            {
+                foreach (var (name, sig) in summary.Functions)
+                {
+                    if (name == calleeName && seen.Add(sig) && rawSignatures.Count < 16)
+                    {
+                        rawSignatures.Add(sig);
+                    }
+                }
+                if (!hasLocalMacro)
+                {
+                    foreach (var (macroName, _) in summary.Macros)
+                    {
+                        if (macroName == calleeName) { hasLocalMacro = true; break; }
+                    }
+                }
+            }
+
+            foreach (var localSummary in LocalSummaries(analysis, parse, cancellation))
+            {
+                CollectFromSummary(localSummary);
+            }
+
+            DependencySnapshot? reads = null;
+            if (configuration != null)
+            {
+                reads = new DependencySnapshot(files, captureReadFailures: false);
+                foreach (var incSummary in WalkIncludedSummaries(analysis, parse, documents, files, configuration, reads, cancellation))
+                {
+                    CollectFromSummary(incSummary);
+                }
+                if (reads.Paths.Count == 0) { reads = null; }
+            }
+
+            var result = new SignatureHelpResult();
+            if (rawSignatures.Count > 0)
+            {
+                foreach (string sig in rawSignatures)
+                {
+                    var item = BuildSignatureItem(
+                        sig,
+                        "Potential physical signature fallback (incomplete dependencies; overload/variant not selected).");
+                    result.Signatures.Add(item);
+                }
+            }
+            else if (!hasLocalMacro && IntrinsicDocumentation.TryGetSignature(calleeName, out string intrinsicSig, out string intrinsicSummary))
+            {
+                var item = BuildSignatureItem(
+                    intrinsicSig,
+                    intrinsicSummary + " (Possible HLSL intrinsic; spelling-only fallback when dependencies are incomplete.)");
+                result.Signatures.Add(item);
+            }
+            else
+            {
+                return null;
+            }
+
+            if (activeParameter >= 0 && result.Signatures.Any(s => activeParameter < s.Parameters.Count))
+            {
+                result.ActiveParameter = activeParameter;
+            }
+            return new SignatureQueryResult(result, reads);
+        }
+
+        private static bool TryFindEnclosingCall(HlslParseResult parse, int offset, out string calleeName, out int activeParameter)
+        {
+            calleeName = "";
+            activeParameter = 0;
+            var tokens = parse.Lex.Tokens;
+            if (tokens.Count == 0) { return false; }
+
+            // Never provide call signature help when cursor is inside a function header parameter list.
+            if (IsInsideFunctionHeaderParameters(parse.Root, offset)) { return false; }
+
+            int scan = tokens.Count - 1;
+            for (int i = 0; i < tokens.Count; i++)
+            {
+                if (tokens[i].Span.Start >= offset)
+                {
+                    scan = i - 1;
+                    break;
+                }
+            }
+
+            int parenDepth = 0;
+            int bracketDepth = 0;
+            int braceDepth = 0;
+            int commas = 0;
+            int openParenIndex = -1;
+
+            for (int i = scan; i >= 0; i--)
+            {
+                var tok = tokens[i];
+                if (tok.Kind == HlslTokenKind.EndOfFile) { continue; }
+                string text = tok.Text;
+                if (text == ")") { parenDepth++; }
+                else if (text == "(")
+                {
+                    if (parenDepth == 0 && bracketDepth == 0 && braceDepth == 0)
+                    {
+                        openParenIndex = i;
+                        break;
+                    }
+                    if (parenDepth > 0) { parenDepth--; }
+                }
+                else if (text == "]") { bracketDepth++; }
+                else if (text == "[") { if (bracketDepth > 0) { bracketDepth--; } }
+                else if (text == "}") { braceDepth++; }
+                else if (text == "{")
+                {
+                    if (braceDepth == 0) { return false; }
+                    braceDepth--;
+                }
+                else if (text == ";" && parenDepth == 0 && bracketDepth == 0 && braceDepth == 0)
+                {
+                    return false;
+                }
+                else if (text == "," && parenDepth == 0 && bracketDepth == 0 && braceDepth == 0)
+                {
+                    commas++;
+                }
+            }
+
+            if (openParenIndex <= 0) { return false; }
+            var callee = tokens[openParenIndex - 1];
+            if (callee.Kind != HlslTokenKind.Identifier || NonCalleeKeywords.Contains(callee.Text) || NonStructTypeNames.Contains(callee.Text))
+            {
+                return false;
+            }
+            if (openParenIndex >= 2)
+            {
+                string prev = tokens[openParenIndex - 2].Text;
+                if (prev == "." || prev == "->" || prev == "::" || tokens[openParenIndex - 2].Kind == HlslTokenKind.Directive)
+                {
+                    return false;
+                }
+            }
+
+            calleeName = callee.Text;
+            activeParameter = commas;
+            return true;
+        }
+
+        private static bool IsInsideFunctionHeaderParameters(HlslNode node, int offset)
+        {
+            if (offset < node.Span.Start || offset > node.Span.End) { return false; }
+            if (node.Kind == HlslNodeKind.Function)
+            {
+                int openStart = -1;
+                int closeEnd = -1;
+                foreach (var el in node.Elements)
+                {
+                    if (el is HlslToken t)
+                    {
+                        if (t.Text == "(" && openStart < 0) { openStart = t.Span.Start; }
+                        else if (t.Text == ")" && openStart >= 0) { closeEnd = t.Span.End; break; }
+                    }
+                }
+                if (openStart >= 0 && closeEnd >= openStart && offset >= openStart && offset <= closeEnd)
+                {
+                    return true;
+                }
+            }
+            foreach (var el in node.Elements)
+            {
+                if (el is HlslNode child && IsInsideFunctionHeaderParameters(child, offset)) { return true; }
+            }
+            return false;
+        }
+
+        private static SignatureInformation BuildSignatureItem(string signature, string documentation)
+        {
+            var item = new SignatureInformation
+            {
+                Label = signature,
+                Documentation = documentation
+            };
+            int open = signature.IndexOf('(');
+            int close = signature.LastIndexOf(')');
+            if (open >= 0 && close > open + 1)
+            {
+                string paramList = signature.Substring(open + 1, close - open - 1).Trim();
+                if (paramList.Length > 0 && !string.Equals(paramList, "void", StringComparison.Ordinal))
+                {
+                    int angle = 0, paren = 0, bracket = 0, start = 0;
+                    for (int i = 0; i <= paramList.Length; i++)
+                    {
+                        char c = i < paramList.Length ? paramList[i] : ',';
+                        if (c == '<') { angle++; }
+                        else if (c == '>' && angle > 0) { angle--; }
+                        else if (c == '(') { paren++; }
+                        else if (c == ')' && paren > 0) { paren--; }
+                        else if (c == '[') { bracket++; }
+                        else if (c == ']' && bracket > 0) { bracket--; }
+                        else if (c == ',' && angle == 0 && paren == 0 && bracket == 0)
+                        {
+                            string part = paramList.Substring(start, i - start).Trim();
+                            if (part.Length > 0)
+                            {
+                                item.Parameters.Add(new ParameterInformation { Label = part });
+                            }
+                            start = i + 1;
+                        }
+                    }
+                }
+            }
+            return item;
+        }
+
         internal static bool IsSuppressed(HlslParseResult parse, int offset)
         {
             var tokens = parse.Lex.Tokens;

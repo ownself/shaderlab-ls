@@ -375,13 +375,57 @@ namespace ShaderLab.LanguageServer
         private Task<JsonElement> SignatureHelp(JsonElement parameters, CancellationToken token)
         {
             DocumentAnalysis analysis = GetAnalysis(parameters, token);
+            int generation = Volatile.Read(ref configurationGeneration);
+            string? environment = environmentIdentity;
+            var configuration = includeConfiguration;
             int offset = GetOffset(parameters, analysis.Source);
             SignatureHelpResult? result;
             try { result = SignatureHelpProvider.Build(analysis, offset, token); }
             catch (GuardedQueryBudgetException error) { WriteLog(error.Message); result = null; }
             catch (ShaderLab.Preprocessing.GuardedAnalysisException error) when (error.Status == ShaderLab.Preprocessing.GuardedAnalysisStatus.BudgetExceeded)
             { WriteLog(error.Message); result = null; }
+            if (result == null && IsDependencyDegradedAt(analysis, offset))
+            {
+                bool foreign = ForeignUnityDocument(analysis.Document.Uri);
+                var files = new WorkspaceFileProvider(Documents);
+                var physical = InteractiveHlslCompletion.QueryPhysicalSignatureHelp(
+                    analysis,
+                    offset,
+                    Documents,
+                    files,
+                    foreign ? null : configuration,
+                    token);
+                if (physical != null)
+                {
+                    result = physical.SignatureHelp;
+                    if (physical.Reads != null)
+                    {
+                        var readsToValidate = physical.Reads;
+                        connection.ValidateResponseAtCommit(() =>
+                        {
+                            RefreshEnvironment(analysis.Document.Uri, token);
+                            return generation == Volatile.Read(ref configurationGeneration) && environment == environmentIdentity &&
+                                ReferenceEquals(configuration, includeConfiguration) && ReferenceEquals(analysis.Document, Documents.Get(analysis.Document.Uri)) &&
+                                Documents.IsCurrent(analysis.Document.Uri, analysis.Source) && readsToValidate.IsCurrent(token) &&
+                                (analysis.DependencySnapshot == null || analysis.DependencySnapshot.IsCurrent(token));
+                        });
+                    }
+                }
+            }
             return Task.FromResult(JsonSerializer.SerializeToElement(result, LanguageJsonContext.Default.SignatureHelpResult));
+        }
+
+        private static bool IsDependencyDegradedAt(DocumentAnalysis analysis, int offset)
+        {
+            foreach (var route in analysis.RoutedEntries)
+            {
+                if ((route.Span.Start <= offset && offset <= route.Span.End || route.ContainsSourceOffset(offset)) &&
+                    route.Preprocessing.Status == ShaderLab.Preprocessing.GuardedAnalysisStatus.DependencyFailure)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
         private Task<JsonElement> Definition(JsonElement parameters, CancellationToken token) => DefinitionResponse(parameters, token, false);
         internal Action<CancellationToken>? DefinitionResponsePrepared { get; set; }
@@ -522,10 +566,12 @@ namespace ShaderLab.LanguageServer
                 : new PublishDiagnosticsParams { Uri = uri, Version = document?.Snapshot.Version };
             JsonElement payload = JsonSerializer.SerializeToElement(result, LanguageJsonContext.Default.PublishDiagnosticsParams);
             // This guard is evaluated inside the output gate, not just before waiting for it.
-            return connection.NotifyAsync("textDocument/publishDiagnostics", payload, token,
+            Task publishTask = connection.NotifyAsync("textDocument/publishDiagnostics", payload, token,
                 () => generation == Volatile.Read(ref configurationGeneration) &&
                     (dependencySnapshot == null || dependencySnapshot.IsCurrent(token)) &&
                     (document == null ? Documents.Get(uri) == null : Documents.IsCurrent(uri, document.Snapshot)));
+            Task? noticeTask = MaybeNotifyMissingUnityIncludesAsync(analysis, token);
+            return noticeTask == null ? publishTask : Task.WhenAll(publishTask, noticeTask);
         }
 
         private async Task<JsonElement> WatchedFiles(JsonElement parameters, CancellationToken token)

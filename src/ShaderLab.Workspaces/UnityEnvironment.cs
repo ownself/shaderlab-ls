@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 
@@ -183,8 +184,159 @@ namespace ShaderLab.Workspaces
             if (editorPaths.Count > 0) { return Discover(root, editorPaths, token); }
             UnityEnvironmentResult initial = Discover(root, Array.Empty<string>(), token);
             if (initial.Version == null) { return initial; }
-            var hubCandidates = ProbeHubEditorPaths(initial.Version, hubRoots);
-            return hubCandidates.Count == 0 ? initial : Discover(root, hubCandidates, token);
+            if (hubRoots != null)
+            {
+                var explicitHubCandidates = ProbeHubEditorPaths(initial.Version, hubRoots);
+                return explicitHubCandidates.Count == 0 ? initial : Discover(root, explicitHubCandidates, token);
+            }
+            var candidates = new List<string>();
+            var seen = new HashSet<string>(WorkspaceFileProvider.PathComparer);
+            void AddCandidate(string candidate)
+            {
+                if (candidates.Count >= 32 || string.IsNullOrWhiteSpace(candidate) || !Path.IsPathFullyQualified(candidate)) { return; }
+                string normalized = WorkspaceFileProvider.Normalize(candidate);
+                if (seen.Add(normalized)) { candidates.Add(normalized); }
+            }
+            foreach (string envPath in ParseEnvironmentEditorPaths(Environment.GetEnvironmentVariable("UNITY_EDITOR_PATH")))
+            {
+                AddCandidate(envPath);
+            }
+            foreach (string hubCandidate in ProbeHubEditorPaths(initial.Version, DefaultHubEditorRootsWithConfig()))
+            {
+                AddCandidate(hubCandidate);
+            }
+            foreach (string hubJsonCandidate in ProbeHubEditorsJsonPaths(initial.Version))
+            {
+                AddCandidate(hubJsonCandidate);
+            }
+            return candidates.Count == 0 ? initial : Discover(root, candidates, token);
+        }
+
+        internal static IReadOnlyList<string> ParseEnvironmentEditorPaths(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) { return Array.Empty<string>(); }
+            var results = new List<string>();
+            foreach (string raw in value.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string trimmed = raw.Trim().Trim('"');
+                if (trimmed.Length == 0 || !Path.IsPathFullyQualified(trimmed)) { continue; }
+                results.Add(WorkspaceFileProvider.Normalize(trimmed));
+                if (results.Count >= 8) { break; }
+            }
+            return results;
+        }
+
+        internal static string? ParseHubSecondaryInstallRoot(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json) || json.Length > 16384) { return null; }
+            try
+            {
+                using JsonDocument doc = JsonDocument.Parse(json);
+                if (doc.RootElement.ValueKind == JsonValueKind.String)
+                {
+                    string? path = doc.RootElement.GetString()?.Trim();
+                    return !string.IsNullOrEmpty(path) && Path.IsPathFullyQualified(path) ? WorkspaceFileProvider.Normalize(path) : null;
+                }
+            }
+            catch (JsonException) { }
+            return null;
+        }
+
+        internal static IReadOnlyList<string> ParseHubEditorsJson(string json, string version)
+        {
+            if (string.IsNullOrWhiteSpace(json) || json.Length > 131072 || string.IsNullOrEmpty(version) || ParseVersion(version) != version)
+            { return Array.Empty<string>(); }
+            var results = new List<string>();
+            try
+            {
+                using JsonDocument doc = JsonDocument.Parse(json);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object) { return results; }
+                foreach (JsonProperty entry in doc.RootElement.EnumerateObject())
+                {
+                    string? entryVersion = ParseVersion(entry.Name);
+                    if (entryVersion == null && entry.Value.ValueKind == JsonValueKind.Object &&
+                        entry.Value.TryGetProperty("version", out JsonElement verProp) && verProp.ValueKind == JsonValueKind.String)
+                    {
+                        entryVersion = ParseVersion(verProp.GetString() ?? "");
+                    }
+                    if (!string.Equals(entryVersion, version, StringComparison.Ordinal)) { continue; }
+                    if (entry.Value.ValueKind != JsonValueKind.Object || !entry.Value.TryGetProperty("location", out JsonElement locProp)) { continue; }
+                    if (locProp.ValueKind == JsonValueKind.String)
+                    {
+                        string? p = locProp.GetString()?.Trim();
+                        if (!string.IsNullOrEmpty(p) && Path.IsPathFullyQualified(p)) { results.Add(WorkspaceFileProvider.Normalize(p)); }
+                    }
+                    else if (locProp.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (JsonElement item in locProp.EnumerateArray())
+                        {
+                            if (item.ValueKind != JsonValueKind.String) { continue; }
+                            string? p = item.GetString()?.Trim();
+                            if (!string.IsNullOrEmpty(p) && Path.IsPathFullyQualified(p)) { results.Add(WorkspaceFileProvider.Normalize(p)); }
+                            if (results.Count >= 16) { break; }
+                        }
+                    }
+                    if (results.Count >= 16) { break; }
+                }
+            }
+            catch (JsonException) { }
+            return results;
+        }
+
+        private static string? HubConfigDirectory()
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                return string.IsNullOrEmpty(appData) ? null : Path.Combine(appData, "UnityHub");
+            }
+            if (OperatingSystem.IsMacOS())
+            {
+                string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                return string.IsNullOrEmpty(home) ? null : Path.Combine(home, "Library", "Application Support", "UnityHub");
+            }
+            if (OperatingSystem.IsLinux())
+            {
+                string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                return string.IsNullOrEmpty(home) ? null : Path.Combine(home, ".config", "UnityHub");
+            }
+            return null;
+        }
+
+        private static IReadOnlyList<string> DefaultHubEditorRootsWithConfig()
+        {
+            var roots = new List<string>(DefaultHubEditorRoots());
+            string? hubConfig = HubConfigDirectory();
+            if (!string.IsNullOrEmpty(hubConfig))
+            {
+                string secondaryFile = Path.Combine(hubConfig, "secondaryInstallPath.json");
+                try
+                {
+                    if (File.Exists(secondaryFile))
+                    {
+                        string? customRoot = ParseHubSecondaryInstallRoot(ReadBounded(secondaryFile, 16384));
+                        if (!string.IsNullOrEmpty(customRoot)) { roots.Add(customRoot); }
+                    }
+                }
+                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { }
+            }
+            return roots;
+        }
+
+        private static IReadOnlyList<string> ProbeHubEditorsJsonPaths(string version)
+        {
+            string? hubConfig = HubConfigDirectory();
+            if (string.IsNullOrEmpty(hubConfig)) { return Array.Empty<string>(); }
+            string editorsFile = Path.Combine(hubConfig, "editors.json");
+            try
+            {
+                if (File.Exists(editorsFile))
+                {
+                    return ParseHubEditorsJson(ReadBounded(editorsFile, 131072), version);
+                }
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { }
+            return Array.Empty<string>();
         }
 
         private static string? ReadEditorProductVersion(string executable)

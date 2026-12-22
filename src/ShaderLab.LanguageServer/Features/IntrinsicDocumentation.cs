@@ -136,6 +136,19 @@ namespace ShaderLab.LanguageServer.Features
             }
         }
 
+        internal static bool TryGetSignature(string name, out string signature, out string summary)
+        {
+            if (Intrinsics.TryGetValue(name, out IntrinsicInfo info))
+            {
+                signature = info.Signature;
+                summary = info.Summary;
+                return true;
+            }
+            signature = "";
+            summary = "";
+            return false;
+        }
+
         internal static HoverResult? Hover(DocumentAnalysis analysis, int offset, CancellationToken cancellation)
         {
             var parse = analysis.Hlsl ?? analysis.EmbeddedHlsl.FirstOrDefault(e => e.Program.ContentSpan.Contains(offset))?.Parse;
