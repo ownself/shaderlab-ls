@@ -14,10 +14,30 @@ namespace ShaderLab.LanguageServer
     {
         private string includeMode = "auto";
         private string[] editorPaths = Array.Empty<string>();
+        private string unityVersionMatching = "compatible";
+        private bool unityAutoDiscovery = true;
         private string? unityProjectRoot;
         private UnityEnvironmentResult? unityEnvironment;
         private string? environmentIdentity;
         private string? degradedNoticeEnvironmentIdentity;
+        private string? lastVersionContent;
+        private string? lastEditorInstanceStamp;
+        private long lastEnvironmentRefreshTicks;
+        private static readonly long EnvironmentRefreshTtlTicks = TimeSpan.FromSeconds(30).Ticks;
+
+        private static string ReadEditorInstanceStamp(string projectRoot)
+        {
+            string instancePath = Path.Combine(projectRoot, "Library", "EditorInstance.json");
+            try
+            {
+                var info = new FileInfo(instancePath);
+                return info.Exists ? info.Length + ":" + info.LastWriteTimeUtc.Ticks : "missing";
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                return "unreadable";
+            }
+        }
 
         private void RefreshEnvironment(string? documentUri, CancellationToken token, bool force = false)
         {
@@ -32,14 +52,34 @@ namespace ShaderLab.LanguageServer
             if (unityProjectRoot == null) { return; }
             // Read actual metadata, not only length/mtime: saved same-stamp edits must
             // invalidate the effective configuration just like source dependencies.
-            UnityEnvironmentResult discovered = UnityEnvironment.DiscoverWithHubFallback(unityProjectRoot, editorPaths, token: token);
             string versionContent;
             try { versionContent = UnityEnvironment.ReadBounded(Path.Combine(unityProjectRoot, "ProjectSettings", "ProjectVersion.txt")); }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { versionContent = "unreadable"; }
+            string instanceStamp = ReadEditorInstanceStamp(unityProjectRoot);
+            long nowTicks = DateTime.UtcNow.Ticks;
+            if (!force && unityEnvironment != null &&
+                nowTicks - lastEnvironmentRefreshTicks < EnvironmentRefreshTtlTicks &&
+                string.Equals(versionContent, lastVersionContent, StringComparison.Ordinal) &&
+                string.Equals(instanceStamp, lastEditorInstanceStamp, StringComparison.Ordinal))
+            {
+                return;
+            }
+            UnityEnvironmentResult discovered = UnityEnvironment.DiscoverBest(
+                unityProjectRoot,
+                editorPaths,
+                allowCompatible: !string.Equals(unityVersionMatching, "exact", StringComparison.Ordinal),
+                enableAutoDiscovery: unityAutoDiscovery,
+                token: token);
+            lastVersionContent = versionContent;
+            lastEditorInstanceStamp = instanceStamp;
+            lastEnvironmentRefreshTicks = nowTicks;
             using JsonDocument identityDocument = BuildObjectParameters(writer =>
             {
                 writer.WriteString("versionContent", versionContent); writer.WriteString("root", discovered.ProjectRoot); writer.WriteString("version", discovered.Version);
                 writer.WriteString("editor", discovered.EditorPath); writer.WriteString("includes", discovered.UnityIncludeDirectory);
+                writer.WriteString("matchQuality", discovered.MatchQuality); writer.WriteString("selectedSource", discovered.SelectedSource);
+                writer.WriteString("matchedVersion", discovered.MatchedVersion);
+                writer.WriteString("versionMatching", unityVersionMatching); writer.WriteBoolean("autoDiscovery", unityAutoDiscovery);
                 writer.WriteBoolean("markers", UnityEnvironment.IsProject(unityProjectRoot));
                 writer.WriteStartArray("reasons"); foreach (string reason in discovered.Reasons) { writer.WriteStringValue(reason); } writer.WriteEndArray();
             });
@@ -48,6 +88,10 @@ namespace ShaderLab.LanguageServer
             unityEnvironment = discovered;
             environmentIdentity = identity;
             if (discovered.UnityIncludeDirectory != null) { degradedNoticeEnvironmentIdentity = null; }
+            if (logLevel == "info" && discovered.MatchQuality == "minorCompatible" && discovered.MatchedVersion != null)
+            {
+                log.WriteLine("ShaderLab Unity environment: using compatible Unity " + discovered.MatchedVersion + " for project " + discovered.Version + " (" + discovered.SelectedSource + ").");
+            }
             includeConfiguration = UnityEnvironment.IsProject(unityProjectRoot) ? new IncludeConfiguration(unityProjectRoot, unityIncludeDirectory: unityEnvironment.UnityIncludeDirectory, analysisProfile: analysisProfile, analysisVariant: analysisVariant, defineContinuationPolicy: ShaderLab.Preprocessing.DefineContinuationPolicy.UnityObjectDefineContinuation) : null;
             dependencyCaptures.Clear(); capturedAnalyses.Clear(); entryDependencies.Clear(); analyses.InvalidateAllAttachments();
             Interlocked.Increment(ref configurationGeneration);
@@ -120,7 +164,7 @@ namespace ShaderLab.LanguageServer
                 if (arguments.GetArrayLength() == 1)
                 { if (arguments[0].ValueKind != JsonValueKind.String) { throw new Protocol.RpcInvalidParamsException(); } documentUri = arguments[0].GetString(); }
             }
-            RefreshEnvironment(documentUri, token);
+            RefreshEnvironment(documentUri, token, force: true);
             using JsonDocument result = BuildObjectParameters(writer =>
             {
                 WriteProfileStatus(writer, includeConfiguration != null && (documentUri == null || !ForeignUnityDocument(documentUri)));
@@ -129,7 +173,12 @@ namespace ShaderLab.LanguageServer
                 writer.WriteString("projectRoot", includeConfiguration?.ProjectRoot);
                 writer.WriteString("versionSource", "ProjectSettings/ProjectVersion.txt");
                 writer.WriteString("version", unityEnvironment?.Version);
-                writer.WriteString("editorSource", "Unity Editor metadata (PE ProductVersion / Info.plist / Data/Version.txt; explicit editorPaths or UNITY_EDITOR_PATH / Unity Hub fallback)");
+                writer.WriteString("matchedVersion", unityEnvironment?.MatchedVersion);
+                writer.WriteString("matchQuality", unityEnvironment?.MatchQuality ?? "none");
+                writer.WriteString("selectedSource", unityEnvironment?.SelectedSource ?? "none");
+                writer.WriteString("versionMatching", unityVersionMatching);
+                writer.WriteBoolean("autoDiscovery", unityAutoDiscovery);
+                writer.WriteString("editorSource", "Unity Editor metadata (PE ProductVersion / Info.plist / Data/Version.txt; merged editorPaths, EditorInstance.json, running Unity, env & Hub)");
                 writer.WriteString("editorPath", unityEnvironment?.EditorPath);
                 writer.WriteString("unityIncludeDirectory", includeConfiguration?.UnityIncludeDirectory);
                 writer.WriteBoolean("disabled", includeMode == "disabled");

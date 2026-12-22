@@ -426,17 +426,442 @@ namespace ShaderLab.Workspaces
             { reasons.Add("Project version metadata could not be read."); }
             return new UnityEnvironmentResult(root, version, null, null, reasons);
         }
+
+        private static readonly object ProcessProbeLock = new object();
+        private static long lastProcessProbeTicks;
+        private static IReadOnlyList<string> cachedProcessPaths = Array.Empty<string>();
+        private static readonly long ProcessProbeTtlTicks = TimeSpan.FromSeconds(30).Ticks;
+
+        internal readonly struct ParsedUnityVersion
+        {
+            public ParsedUnityVersion(int major, int minor, int patch, char releaseKind, int releaseNumber, string vendor, string fullVersion, string? revision)
+            {
+                Major = major;
+                Minor = minor;
+                Patch = patch;
+                ReleaseKind = releaseKind;
+                ReleaseNumber = releaseNumber;
+                Vendor = vendor;
+                FullVersion = fullVersion;
+                Revision = revision;
+            }
+            public int Major { get; }
+            public int Minor { get; }
+            public int Patch { get; }
+            public char ReleaseKind { get; }
+            public int ReleaseNumber { get; }
+            public string Vendor { get; }
+            public string FullVersion { get; }
+            public string? Revision { get; }
+        }
+
+        internal static ParsedUnityVersion? ParseDetailedVersion(string value)
+        {
+            if (string.IsNullOrEmpty(value) || value.Length > 160) { return null; }
+            Match match = Regex.Match(value,
+                @"\A(?<version>(?<major>[0-9]{1,4})\.(?<minor>[0-9]{1,3})\.(?<patch>[0-9]{1,4})(?<kind>[abfp])(?<rel>[0-9]{1,4})(?<vendor>[A-Za-z][A-Za-z0-9.\-]{0,95})?)(?: \((?<revision>[0-9a-fA-F]{1,40})\)|_(?<revision>[0-9a-fA-F]{1,40}))?\z",
+                RegexOptions.CultureInvariant);
+            if (!match.Success) { return null; }
+            if (!int.TryParse(match.Groups["major"].Value, out int major) ||
+                !int.TryParse(match.Groups["minor"].Value, out int minor) ||
+                !int.TryParse(match.Groups["patch"].Value, out int patch) ||
+                !int.TryParse(match.Groups["rel"].Value, out int rel))
+            { return null; }
+            string vendor = match.Groups["vendor"].Success ? match.Groups["vendor"].Value : "";
+            string? revision = match.Groups["revision"].Success ? match.Groups["revision"].Value : null;
+            return new ParsedUnityVersion(major, minor, patch, match.Groups["kind"].Value[0], rel, vendor, match.Groups["version"].Value, revision);
+        }
+
+        private static bool HasDirectEditorExecutable(string directory)
+        {
+            if (string.IsNullOrWhiteSpace(directory)) { return false; }
+            string fileName = Path.GetFileName(directory);
+            if (WorkspaceFileProvider.PathComparer.Equals(fileName, "Unity.exe") ||
+                fileName.Equals("Unity.app", StringComparison.OrdinalIgnoreCase) ||
+                (WorkspaceFileProvider.PathComparer.Equals(fileName, "Unity") && File.Exists(directory)))
+            { return true; }
+            return File.Exists(Path.Combine(directory, "Unity.exe")) ||
+                File.Exists(Path.Combine(directory, "Editor", "Unity.exe")) ||
+                File.Exists(Path.Combine(directory, "Unity.app", "Contents", "MacOS", "Unity")) ||
+                File.Exists(Path.Combine(directory, "Unity")) ||
+                File.Exists(Path.Combine(directory, "Editor", "Unity"));
+        }
+
+        internal static IReadOnlyList<string> ExpandEditorPath(string path, int maxChildren = 32)
+        {
+            if (string.IsNullOrWhiteSpace(path)) { return Array.Empty<string>(); }
+            string normalized = WorkspaceFileProvider.Normalize(path);
+            if (HasDirectEditorExecutable(normalized) || !Directory.Exists(normalized))
+            {
+                return new[] { normalized };
+            }
+            var expanded = new List<string>();
+            try
+            {
+                var subdirs = Directory.GetDirectories(normalized);
+                Array.Sort(subdirs, WorkspaceFileProvider.PathComparer);
+                int inspected = 0;
+                foreach (string child in subdirs)
+                {
+                    if (++inspected > 64 || expanded.Count >= maxChildren) { break; }
+                    if (HasDirectEditorExecutable(child))
+                    {
+                        expanded.Add(WorkspaceFileProvider.Normalize(child));
+                    }
+                }
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { }
+            return expanded.Count > 0 ? expanded : new[] { normalized };
+        }
+
+        internal static IReadOnlyList<string> ParseEditorInstanceJson(string json, Func<int, string?>? resolveProcessById = null)
+        {
+            if (string.IsNullOrWhiteSpace(json) || json.Length > 16384) { return Array.Empty<string>(); }
+            var results = new List<string>();
+            var seen = new HashSet<string>(WorkspaceFileProvider.PathComparer);
+            void AddPath(string? candidate)
+            {
+                if (string.IsNullOrWhiteSpace(candidate)) { return; }
+                string trimmed = candidate.Trim();
+                if (!Path.IsPathFullyQualified(trimmed)) { return; }
+                string normalized = WorkspaceFileProvider.Normalize(trimmed);
+                if (seen.Add(normalized)) { results.Add(normalized); }
+            }
+            try
+            {
+                using JsonDocument doc = JsonDocument.Parse(json);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object) { return results; }
+                if (doc.RootElement.TryGetProperty("app_path", out JsonElement appPath) && appPath.ValueKind == JsonValueKind.String)
+                {
+                    AddPath(appPath.GetString());
+                }
+                if (doc.RootElement.TryGetProperty("app_contents_path", out JsonElement contentsPath) && contentsPath.ValueKind == JsonValueKind.String)
+                {
+                    string? rawContents = contentsPath.GetString()?.Trim();
+                    if (!string.IsNullOrEmpty(rawContents) && Path.IsPathFullyQualified(rawContents))
+                    {
+                        string normalizedContents = WorkspaceFileProvider.Normalize(rawContents);
+                        string? parent = Path.GetDirectoryName(normalizedContents);
+                        if (!string.IsNullOrEmpty(parent)) { AddPath(parent); }
+                    }
+                }
+                if (doc.RootElement.TryGetProperty("process_id", out JsonElement pidProp) && pidProp.ValueKind == JsonValueKind.Number && pidProp.TryGetInt32(out int pid) && pid > 0)
+                {
+                    var resolver = resolveProcessById ?? TryGetProcessExecutable;
+                    AddPath(resolver(pid));
+                }
+            }
+            catch (JsonException) { }
+            return results;
+        }
+
+        private static string? TryGetProcessExecutable(int pid)
+        {
+            try
+            {
+                using Process process = Process.GetProcessById(pid);
+                return process.MainModule?.FileName;
+            }
+            catch (Exception error) when (error is ArgumentException || error is InvalidOperationException || error is System.ComponentModel.Win32Exception || error is NotSupportedException || error is PlatformNotSupportedException)
+            {
+                return null;
+            }
+        }
+
+        private static IReadOnlyList<string> ProbeRunningUnityProcessesCached()
+        {
+            long now = DateTime.UtcNow.Ticks;
+            lock (ProcessProbeLock)
+            {
+                if (now - lastProcessProbeTicks < ProcessProbeTtlTicks)
+                {
+                    return cachedProcessPaths;
+                }
+            }
+            var found = new List<string>();
+            var seen = new HashSet<string>(WorkspaceFileProvider.PathComparer);
+            try
+            {
+                Process[] processes = Process.GetProcessesByName("Unity");
+                int count = 0;
+                foreach (Process process in processes)
+                {
+                    using (process)
+                    {
+                        if (++count > 16) { continue; }
+                        try
+                        {
+                            string? path = process.MainModule?.FileName;
+                            if (!string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path))
+                            {
+                                string normalized = WorkspaceFileProvider.Normalize(path);
+                                if (seen.Add(normalized)) { found.Add(normalized); }
+                            }
+                        }
+                        catch (Exception error) when (error is InvalidOperationException || error is System.ComponentModel.Win32Exception || error is NotSupportedException || error is PlatformNotSupportedException)
+                        { }
+                    }
+                }
+            }
+            catch (Exception error) when (error is InvalidOperationException || error is System.ComponentModel.Win32Exception || error is NotSupportedException || error is PlatformNotSupportedException)
+            { }
+            lock (ProcessProbeLock)
+            {
+                cachedProcessPaths = found;
+                lastProcessProbeTicks = now;
+            }
+            return found;
+        }
+
+        private static IReadOnlyList<string> ProbeEditorInstanceFile(string projectRoot, Func<int, string?>? resolveProcessById = null)
+        {
+            string instancePath = Path.Combine(projectRoot, "Library", "EditorInstance.json");
+            try
+            {
+                if (!File.Exists(instancePath)) { return Array.Empty<string>(); }
+                return ParseEditorInstanceJson(ReadBounded(instancePath, 16384), resolveProcessById);
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                return Array.Empty<string>();
+            }
+        }
+
+        public static UnityEnvironmentResult DiscoverBest(
+            string root,
+            IReadOnlyList<string> editorPaths,
+            bool allowCompatible = true,
+            bool enableAutoDiscovery = true,
+            CancellationToken token = default)
+            => DiscoverBest(root, editorPaths, allowCompatible, enableAutoDiscovery, ReadEditorProductVersion, null, null, null, token);
+
+        internal static UnityEnvironmentResult DiscoverBest(
+            string root,
+            IReadOnlyList<string> editorPaths,
+            bool allowCompatible,
+            bool enableAutoDiscovery,
+            Func<string, string?> readProductVersion,
+            Func<IReadOnlyList<string>>? probeRunningProcesses = null,
+            Func<int, string?>? resolveProcessById = null,
+            IEnumerable<string>? hubRoots = null,
+            CancellationToken token = default)
+        {
+            token.ThrowIfCancellationRequested();
+            string? version = null;
+            string? revisionVersion = null;
+            var reasons = new List<string>();
+            try
+            {
+                if (!IsProject(root)) { return new UnityEnvironmentResult(root, null, null, null, new[] { "Invalid Unity project markers." }); }
+                foreach (string line in ReadBounded(Path.Combine(root, "ProjectSettings", "ProjectVersion.txt")).Split('\n'))
+                {
+                    if (line.StartsWith("m_EditorVersion:", StringComparison.Ordinal)) { version = ParseVersion(line.Substring(16).Trim()); }
+                    if (line.StartsWith("m_EditorVersionWithRevision:", StringComparison.Ordinal)) { revisionVersion = line.Substring(28).Trim(); }
+                }
+                if (version == null) { return new UnityEnvironmentResult(root, null, null, null, new[] { "Missing or invalid m_EditorVersion." }); }
+                if (revisionVersion != null && ParseVersion(revisionVersion) != version)
+                { return new UnityEnvironmentResult(root, version, null, null, new[] { "Invalid or inconsistent m_EditorVersionWithRevision." }); }
+                ParsedUnityVersion? targetParsed = ParseDetailedVersion(revisionVersion ?? version);
+                if (targetParsed == null) { return new UnityEnvironmentResult(root, version, null, null, new[] { "Missing or invalid m_EditorVersion." }); }
+                ParsedUnityVersion target = targetParsed.Value;
+
+                // Evaluate candidates incrementally so exact hits from fast sources (editorPaths / EditorInstance.json)
+                // avoid unnecessary OS process enumeration and Hub scans.
+                var seen = new HashSet<string>(WorkspaceFileProvider.PathComparer);
+                int evaluatedCount = 0;
+                (int Tier, int VendorMismatch, int PatchDistance, int PreferNewer, int SourceRank, string Executable, string Includes, string Quality, string Source, string MatchedVersion)? best = null;
+
+                void EvaluateCandidate(string rawPath, string source, int sourceRank)
+                {
+                    if (evaluatedCount >= 64 || string.IsNullOrWhiteSpace(rawPath) || !Path.IsPathFullyQualified(rawPath)) { return; }
+                    token.ThrowIfCancellationRequested();
+                    string executable = NormalizeEditorExecutable(rawPath);
+                    if (!seen.Add(executable)) { return; }
+                    evaluatedCount++;
+                    string includes = ResolveIncludeDirectory(executable);
+                    try
+                    {
+                        if (!File.Exists(executable)) { reasons.Add(rawPath + ": Unity editor executable is missing."); return; }
+                        string? product = readProductVersion(executable);
+                        token.ThrowIfCancellationRequested();
+                        ParsedUnityVersion? foundParsed = product == null ? null : ParseDetailedVersion(product);
+                        if (foundParsed == null) { reasons.Add(rawPath + ": unsupported platform or invalid ProductVersion metadata."); return; }
+                        if (!Directory.Exists(includes)) { reasons.Add(rawPath + ": CGIncludes is missing."); return; }
+                        ParsedUnityVersion found = foundParsed.Value;
+
+                        int tier;
+                        string quality;
+                        int vendorMismatch = 0;
+                        int patchDistance = 0;
+                        int preferNewer = 0;
+
+                        bool sameVersion = string.Equals(found.FullVersion, target.FullVersion, StringComparison.Ordinal);
+                        bool revisionConflict = target.Revision != null && found.Revision != null &&
+                            !string.Equals(target.Revision, found.Revision, StringComparison.OrdinalIgnoreCase);
+
+                        if (sameVersion && !revisionConflict)
+                        {
+                            tier = 1;
+                            quality = "exact";
+                        }
+                        else if (allowCompatible && sameVersion)
+                        {
+                            tier = 2;
+                            quality = "versionExact";
+                        }
+                        else if (allowCompatible && found.Major == target.Major && found.Minor == target.Minor)
+                        {
+                            tier = 3;
+                            quality = "minorCompatible";
+                            vendorMismatch = string.Equals(found.Vendor, target.Vendor, StringComparison.OrdinalIgnoreCase) ? 0 : 1;
+                            patchDistance = Math.Abs(found.Patch - target.Patch);
+                            preferNewer = found.Patch >= target.Patch ? 0 : 1;
+                        }
+                        else
+                        {
+                            reasons.Add(rawPath + ": editor version mismatch (" + found.FullVersion + ").");
+                            return;
+                        }
+
+                        var score = (tier, vendorMismatch, patchDistance, preferNewer, sourceRank, executable, includes, quality, source, found.FullVersion);
+                        if (best == null || CompareScore(score, best.Value) < 0)
+                        {
+                            best = score;
+                        }
+                    }
+                    catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is System.ComponentModel.Win32Exception)
+                    { reasons.Add(rawPath + ": metadata could not be read."); }
+                }
+
+                // 0. Explicit editorPaths (highest priority; supports 1-level parent folder expansion)
+                foreach (string configured in editorPaths.Take(32))
+                {
+                    token.ThrowIfCancellationRequested();
+                    foreach (string expanded in ExpandEditorPath(configured, 32))
+                    {
+                        EvaluateCandidate(expanded, "editorPaths", 0);
+                    }
+                }
+
+                if (enableAutoDiscovery && (best == null || best.Value.Tier > 1))
+                {
+                    // 1. Project Library/EditorInstance.json (active editor for this exact project)
+                    foreach (string path in ProbeEditorInstanceFile(root, resolveProcessById))
+                    {
+                        EvaluateCandidate(path, "editorInstance", 1);
+                    }
+                    // Short-circuit before OS process enumeration or Hub scans if an exact match is already found.
+                    if (best == null || best.Value.Tier > 1)
+                    {
+                        // 2. Running Unity processes (cached with short TTL in production)
+                        IReadOnlyList<string> running = probeRunningProcesses != null ? probeRunningProcesses() : ProbeRunningUnityProcessesCached();
+                        foreach (string path in running)
+                        {
+                            EvaluateCandidate(path, "runningProcess", 2);
+                        }
+                    }
+                    if (best == null || best.Value.Tier > 1)
+                    {
+                        if (hubRoots != null)
+                        {
+                            // Isolated test/custom hub roots only
+                            foreach (string hubRoot in hubRoots)
+                            {
+                                foreach (string expanded in ExpandEditorPath(hubRoot, 32))
+                                {
+                                    EvaluateCandidate(expanded, "unityHub", 4);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            // 3. Environment variable UNITY_EDITOR_PATH
+                            foreach (string envPath in ParseEnvironmentEditorPaths(Environment.GetEnvironmentVariable("UNITY_EDITOR_PATH")))
+                            {
+                                foreach (string expanded in ExpandEditorPath(envPath, 16))
+                                {
+                                    EvaluateCandidate(expanded, "environment", 3);
+                                }
+                            }
+                            if (best == null || best.Value.Tier > 1)
+                            {
+                                // 4. Unity Hub default & configured roots + editors.json
+                                foreach (string hubRoot in DefaultHubEditorRootsWithConfig())
+                                {
+                                    if (!Directory.Exists(hubRoot)) { continue; }
+                                    foreach (string expanded in ExpandEditorPath(hubRoot, 32))
+                                    {
+                                        EvaluateCandidate(expanded, "unityHub", 4);
+                                    }
+                                }
+                                foreach (string hubJsonPath in ProbeHubEditorsJsonPaths(version))
+                                {
+                                    EvaluateCandidate(hubJsonPath, "unityHub", 4);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (best != null)
+                {
+                    var selected = best.Value;
+                    var finalReasons = new List<string>();
+                    if (selected.Quality == "versionExact")
+                    {
+                        finalReasons.Add("Matched Unity " + selected.MatchedVersion + " with different revision (" + selected.Source + ").");
+                    }
+                    else if (selected.Quality == "minorCompatible")
+                    {
+                        finalReasons.Add("Using compatible Unity " + selected.MatchedVersion + " for project " + target.FullVersion + " (" + selected.Source + ").");
+                    }
+                    return new UnityEnvironmentResult(root, version, selected.Executable, selected.Includes, finalReasons, selected.Quality, selected.Source, selected.MatchedVersion);
+                }
+
+                reasons.Add(allowCompatible
+                    ? "No verified exact or minor-compatible editor installation found."
+                    : "No verified exact editor installation found.");
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            { reasons.Add("Project version metadata could not be read."); }
+            return new UnityEnvironmentResult(root, version, null, null, reasons, "none", "none", null);
+        }
+
+        private static int CompareScore(
+            (int Tier, int VendorMismatch, int PatchDistance, int PreferNewer, int SourceRank, string Executable, string Includes, string Quality, string Source, string MatchedVersion) a,
+            (int Tier, int VendorMismatch, int PatchDistance, int PreferNewer, int SourceRank, string Executable, string Includes, string Quality, string Source, string MatchedVersion) b)
+        {
+            int c = a.Tier.CompareTo(b.Tier); if (c != 0) return c;
+            c = a.VendorMismatch.CompareTo(b.VendorMismatch); if (c != 0) return c;
+            c = a.PatchDistance.CompareTo(b.PatchDistance); if (c != 0) return c;
+            c = a.PreferNewer.CompareTo(b.PreferNewer); if (c != 0) return c;
+            c = a.SourceRank.CompareTo(b.SourceRank); if (c != 0) return c;
+            return WorkspaceFileProvider.PathComparer.Compare(a.Executable, b.Executable);
+        }
     }
 
     public sealed class UnityEnvironmentResult
     {
-        public UnityEnvironmentResult(string root, string? version, string? editor, string? includes, IEnumerable<string> reasons)
-        { ProjectRoot = root; Version = version; EditorPath = editor; UnityIncludeDirectory = includes; Reasons = reasons.ToArray(); }
+        public UnityEnvironmentResult(string root, string? version, string? editor, string? includes, IEnumerable<string> reasons,
+            string matchQuality = "none", string selectedSource = "none", string? matchedVersion = null)
+        {
+            ProjectRoot = root;
+            Version = version;
+            EditorPath = editor;
+            UnityIncludeDirectory = includes;
+            Reasons = reasons.ToArray();
+            MatchQuality = editor == null ? "none" : (matchQuality == "none" ? "exact" : matchQuality);
+            SelectedSource = editor == null ? "none" : selectedSource;
+            MatchedVersion = editor == null ? null : (matchedVersion ?? version);
+        }
         public string ProjectRoot { get; }
         public string? Version { get; }
         // Canonical editor executable path, independent of whether configuration supplied a root, bundle or executable.
         public string? EditorPath { get; }
         public string? UnityIncludeDirectory { get; }
         public IReadOnlyList<string> Reasons { get; }
+        public string MatchQuality { get; }
+        public string SelectedSource { get; }
+        public string? MatchedVersion { get; }
     }
 }

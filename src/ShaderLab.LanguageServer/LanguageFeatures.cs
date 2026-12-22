@@ -673,6 +673,8 @@ namespace ShaderLab.LanguageServer
                 IncludeConfiguration? includes = includeConfiguration;
                 string mode = includeMode;
                 string[] editors = editorPaths;
+                string matching = unityVersionMatching;
+                bool autoDiscovery = unityAutoDiscovery;
                 AnalysisProfile profile = analysisProfile;
                 EditorAnalysisVariant variant = analysisVariant;
                 bool explicitVariant = variantExplicit;
@@ -721,6 +723,18 @@ namespace ShaderLab.LanguageServer
                             }
                             editors = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Distinct(parsed, WorkspaceFileProvider.PathComparer));
                         }
+                        if (property.Value.TryGetProperty("versionMatching", out JsonElement matchingProp))
+                        {
+                            if (matchingProp.ValueKind != JsonValueKind.String) { throw new RpcInvalidParamsException(); }
+                            string requestedMatching = matchingProp.GetString()!;
+                            if (requestedMatching != "compatible" && requestedMatching != "exact") { throw new RpcInvalidParamsException(); }
+                            matching = requestedMatching;
+                        }
+                        if (property.Value.TryGetProperty("autoDiscovery", out JsonElement autoProp))
+                        {
+                            if (autoProp.ValueKind != JsonValueKind.True && autoProp.ValueKind != JsonValueKind.False) { throw new RpcInvalidParamsException(); }
+                            autoDiscovery = autoProp.GetBoolean();
+                        }
                     }
                     else if (property.Name == "workspaceIndex") { index = ParseIndexConfiguration(property.Value); }
                     // Ignore unrelated client/workspace settings, including future options.
@@ -738,7 +752,7 @@ namespace ShaderLab.LanguageServer
                     SamePaths(index.Scope.Roots, indexConfiguration.Scope.Roots) &&
                     SamePaths(index.Scope.ExcludedSubtrees, indexConfiguration.Scope.ExcludedSubtrees) &&
                     SamePaths(index.EditableRoots, indexConfiguration.EditableRoots);
-                if (sameIncludes && sameIndex && SamePaths(editors, editorPaths) && profile == analysisProfile && variant.Identity == analysisVariant.Identity)
+                if (sameIncludes && sameIndex && SamePaths(editors, editorPaths) && matching == unityVersionMatching && autoDiscovery == unityAutoDiscovery && profile == analysisProfile && variant.Identity == analysisVariant.Identity)
                 {
                     bool changed = enabled != diagnosticsEnabled;
                     diagnosticsEnabled = enabled; logLevel = level; profileSource = source; variantExplicit = explicitVariant;
@@ -748,7 +762,7 @@ namespace ShaderLab.LanguageServer
                 analysisProfile = profile; profileSource = source; analysisVariant = variant; variantExplicit = explicitVariant;
                 indexConfiguration = index;
                 includeConfiguration = includes?.WithProfile(profile).WithVariant(variant);
-                includeMode = mode; editorPaths = editors; environmentIdentity = null; unityEnvironment = null;
+                includeMode = mode; editorPaths = editors; unityVersionMatching = matching; unityAutoDiscovery = autoDiscovery; environmentIdentity = null; unityEnvironment = null; lastEnvironmentRefreshTicks = 0;
                 long beforeRefresh = indexGeneration;
                 RefreshEnvironment(null, CancellationToken.None, true);
                 if (beforeRefresh == indexGeneration) { RestartIndex(); }
