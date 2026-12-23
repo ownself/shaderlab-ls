@@ -32,10 +32,14 @@ namespace ShaderLab.LanguageServer
         private readonly Dictionary<string, (long ElapsedMs, int CapturedFiles)> captureMetrics = new Dictionary<string, (long, int)>(StringComparer.Ordinal);
         private readonly EntryDependencyStore entryDependencies = new EntryDependencyStore();
 
+        // Wall-clock heuristic; tests asserting exact publication order override it so that
+        // a slow machine cannot switch them to deferred, coalesced diagnostics.
+        internal long DeferDiagnosticsAfterCaptureMs { get; set; } = 30;
+
         private bool ShouldDeferSelfDiagnostics(string uri)
         {
             if (includeConfiguration == null || ForeignUnityDocument(uri)) { return false; }
-            if (captureMetrics.TryGetValue(uri, out var metrics) && (metrics.ElapsedMs >= 30 || metrics.CapturedFiles >= 4))
+            if (captureMetrics.TryGetValue(uri, out var metrics) && (metrics.ElapsedMs >= DeferDiagnosticsAfterCaptureMs || metrics.CapturedFiles >= 4))
             {
                 return true;
             }

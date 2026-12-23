@@ -224,7 +224,8 @@ namespace ShaderLab.Tests
             using MemoryStream output = new MemoryStream();
             using StringWriter log = new StringWriter();
             JsonRpcConnection connection = new JsonRpcConnection(input, output, log);
-            LspServer server = new LspServer(connection, log);
+            // Publication order must not depend on how fast this machine analyzes a document.
+            LspServer server = new LspServer(connection, log) { DeferDiagnosticsAfterCaptureMs = long.MaxValue };
             configure?.Invoke(connection);
             await connection.RunAsync(CancellationToken.None);
             output.Position = 0;
