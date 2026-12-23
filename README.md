@@ -17,7 +17,7 @@
 
 ## 开发环境
 
-- .NET 10 SDK；`global.json` 固定 10.0.400，并允许同 feature band 的补丁更新。
+- .NET 10 SDK；`global.json` 固定 10.0.405，并允许同 feature band 的补丁更新。
 - Native AOT 发布还需要平台原生工具链。Windows 安装 Visual Studio Build Tools 的“使用 C++ 的桌面开发”和 Windows SDK。
 - Unity 仅用于后续集成验证，构建及基础测试不依赖 Unity 安装。
 
