@@ -63,7 +63,9 @@ namespace ShaderLab.Workspaces
                     result.Add(item);
                 }
             }
-            catch (DirectoryNotFoundException) { }
+            // Unix reports ENOTDIR (the path is a regular file) as DirectoryNotFoundException,
+            // while Windows throws a plain IOException. Only real absence is an empty result.
+            catch (DirectoryNotFoundException) when (!File.Exists(path)) { }
             result.Sort(WorkspaceFileProvider.PathComparer);
             return result.AsReadOnly();
         }
