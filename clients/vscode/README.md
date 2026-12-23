@@ -8,7 +8,7 @@ VS Code client for `shaderlab-ls` supporting Unity ShaderLab (`.shader`) and HLS
 - Full LSP integration over stdio:
   - Diagnostics (`publishDiagnostics`), Document Symbols, Folding Ranges, Document Links (`#include`), Document Highlights, Semantic Tokens, Workspace Symbols.
   - Markdown Hover (including ~100 HLSL intrinsics & struct/macro signatures), Completion (`CompletionList` with `isIncomplete`), Signature Help, Go to Definition, References (single-document out of the box + optional On-Demand Workspace Index), and certified Local Rename.
-- Status bar switcher for Unity analysis profiles (`editor` / `symbolic`) and commands for dependency rescanning, variant switching, and Unity environment status inspection.
+- Status bar switcher for Unity analysis profiles (`d3d11` / `vulkan` / `gles3` / `symbolic`) and commands for dependency rescanning, variant switching, and Unity environment status inspection.
 
 ## Setup & Packaging
 
@@ -36,7 +36,7 @@ VS Code client for `shaderlab-ls` supporting Unity ShaderLab (`.shader`) and HLS
    {
      "shaderlab.serverPath": "C:/path/to/ShaderLab.LanguageServer.exe",
      "shaderlab.includes": "auto",
-     "shaderlab.unity.analysisProfile": "editor",
+     "shaderlab.unity.analysisProfile": "d3d11",
      "shaderlab.unity.editorPaths": [
        "C:/Program Files/Unity/Hub/Editor/2022.3.17f1"
      ]
@@ -45,8 +45,16 @@ VS Code client for `shaderlab-ls` supporting Unity ShaderLab (`.shader`) and HLS
 
 ## Commands
 
-- `ShaderLab: Rescan Dependencies` (`shaderlab.rescanDependencies`)
-- `ShaderLab: Show Unity Environment Status` (`shaderlab.environmentStatus`)
-- `ShaderLab: Switch Analysis Profile` (`shaderlab.setAnalysisProfile`)
-- `ShaderLab: Configure Analysis Variant` (`shaderlab.setAnalysisVariant`)
-- `ShaderLab: Restart Language Server` (`shaderlab.restartServer`)
+- `ShaderLab: Rescan Dependencies` (`shaderlabLs.rescanDependencies`)
+- `ShaderLab: Show Unity Environment Status` (`shaderlabLs.environmentStatus`)
+- `ShaderLab: Switch Analysis Profile` (`shaderlabLs.setAnalysisProfile`)
+- `ShaderLab: Configure Analysis Variant` (`shaderlabLs.setAnalysisVariant`)
+- `ShaderLab: Restart Language Server` (`shaderlabLs.restartServer`)
+
+## Testing
+
+Runs the extension in a real VS Code (downloaded on first use) against a server build:
+
+```sh
+SHADERLAB_SERVER=/absolute/path/to/ShaderLab.LanguageServer npm test
+```

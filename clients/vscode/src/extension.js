@@ -3,15 +3,24 @@
 const path = require("path");
 const fs = require("fs");
 const vscode = require("vscode");
-const { LanguageClient, TransportKind } = require("vscode-languageclient/node");
+const { LanguageClient } = require("vscode-languageclient/node");
+
+// Matches the values accepted by the server; anything else makes it reject the whole configuration.
+const ANALYSIS_PROFILES = ["d3d11", "vulkan", "gles3", "symbolic"];
 
 let client = null;
 let statusBarItem = null;
+let environmentChannel = null;
+
+function analysisProfile(cfg) {
+  const configured = cfg.get("unity.analysisProfile", ANALYSIS_PROFILES[0]);
+  return ANALYSIS_PROFILES.includes(configured) ? configured : ANALYSIS_PROFILES[0];
+}
 
 function buildInitializationOptions() {
   const cfg = vscode.workspace.getConfiguration("shaderlab");
   const unity = {
-    analysisProfile: cfg.get("unity.analysisProfile", "editor"),
+    analysisProfile: analysisProfile(cfg),
     editorPaths: cfg.get("unity.editorPaths", []),
   };
   const variant = cfg.get("unity.analysisVariant", null);
@@ -36,9 +45,9 @@ function resolveServerCommand(context) {
   const configured = (cfg.get("serverPath", "") || "").trim();
   if (configured) {
     if (configured.toLowerCase().endsWith(".dll")) {
-      return { command: "dotnet", args: [configured], transport: TransportKind.stdio };
+      return { command: "dotnet", args: [configured] };
     }
-    return { command: configured, args: [], transport: TransportKind.stdio };
+    return { command: configured, args: [] };
   }
   // Development fallback relative to repo checkout (clients/vscode -> src/ShaderLab.LanguageServer/bin/Release/net10.0/)
   const exeName = process.platform === "win32" ? "ShaderLab.LanguageServer.exe" : "ShaderLab.LanguageServer";
@@ -51,17 +60,17 @@ function resolveServerCommand(context) {
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) {
       if (candidate.endsWith(".dll")) {
-        return { command: "dotnet", args: [candidate], transport: TransportKind.stdio };
+        return { command: "dotnet", args: [candidate] };
       }
-      return { command: candidate, args: [], transport: TransportKind.stdio };
+      return { command: candidate, args: [] };
     }
   }
-  return { command: "shaderlab-ls", args: [], transport: TransportKind.stdio };
+  return { command: "shaderlab-ls", args: [] };
 }
 
 function updateStatusBar(profile) {
   if (!statusBarItem) { return; }
-  statusBarItem.text = `$(symbol-color) ShaderLab: ${profile || "editor"}`;
+  statusBarItem.text = `$(symbol-color) ShaderLab: ${profile}`;
   statusBarItem.tooltip = "ShaderLab LS — Click to switch Unity analysis profile";
   statusBarItem.show();
 }
@@ -82,54 +91,73 @@ async function startClient(context) {
       fileEvents: vscode.workspace.createFileSystemWatcher("**/*.{shader,hlsl,hlsli,cginc,cg,compute}"),
     },
   };
-  client = new LanguageClient("shaderlab-ls", "ShaderLab LS", server, clientOptions);
-  await client.start();
+  const starting = new LanguageClient("shaderlab-ls", "ShaderLab LS", server, clientOptions);
+  try {
+    await starting.start();
+  } catch (err) {
+    client = null;
+    statusBarItem.hide();
+    reportStartFailure(server.command, err);
+    return false;
+  }
+  client = starting;
   updateStatusBar(initOptions.unity.analysisProfile);
+  return true;
+}
+
+function reportStartFailure(command, err) {
+  const openSettings = "Open Settings";
+  // Not awaited: activation must finish even if the message stays open.
+  vscode.window.showErrorMessage(
+    `ShaderLab LS could not start "${command}": ${err.message}`, openSettings,
+  ).then((choice) => {
+    if (choice === openSettings) {
+      vscode.commands.executeCommand("workbench.action.openSettings", "shaderlab.serverPath");
+    }
+  });
+}
+
+async function execute(command, args = []) {
+  if (!client) {
+    vscode.window.showWarningMessage("ShaderLab LS is not running. Use \"ShaderLab: Restart Language Server\".");
+    return undefined;
+  }
+  return client.sendRequest("workspace/executeCommand", { command, arguments: args });
 }
 
 async function activate(context) {
   statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
-  statusBarItem.command = "shaderlab.setAnalysisProfile";
-  context.subscriptions.push(statusBarItem);
+  statusBarItem.command = "shaderlabLs.setAnalysisProfile";
+  environmentChannel = vscode.window.createOutputChannel("ShaderLab LS Environment");
 
-  await startClient(context);
-
+  // vscode-languageclient registers the server's own "shaderlab.*" command IDs, so UI commands use
+  // "shaderlabLs.*". They are registered before starting, so a failed start can still be retried.
   context.subscriptions.push(
-    vscode.commands.registerCommand("shaderlab.rescanDependencies", async () => {
-      if (!client) { return; }
-      const res = await client.sendRequest("workspace/executeCommand", {
-        command: "shaderlab.rescanDependencies",
-        arguments: [],
-      });
-      vscode.window.showInformationMessage(`ShaderLab LS: rescanned dependencies (${res?.publishedDocuments ?? 0} documents).`);
+    statusBarItem,
+    environmentChannel,
+    vscode.commands.registerCommand("shaderlabLs.rescanDependencies", async () => {
+      const res = await execute("shaderlab.rescanDependencies");
+      if (!res) { return; }
+      vscode.window.showInformationMessage(`ShaderLab LS: rescanned dependencies (${res.publishedDocuments ?? 0} documents).`);
     }),
-    vscode.commands.registerCommand("shaderlab.environmentStatus", async () => {
-      if (!client) { return; }
-      const res = await client.sendRequest("workspace/executeCommand", {
-        command: "shaderlab.environmentStatus",
-        arguments: [],
-      });
-      const channel = vscode.window.createOutputChannel("ShaderLab LS Environment");
-      channel.clear();
-      channel.appendLine(JSON.stringify(res, null, 2));
-      channel.show(true);
+    vscode.commands.registerCommand("shaderlabLs.environmentStatus", async () => {
+      const editor = vscode.window.activeTextEditor;
+      const res = await execute("shaderlab.environmentStatus", editor ? [editor.document.uri.toString()] : []);
+      if (!res) { return; }
+      environmentChannel.clear();
+      environmentChannel.appendLine(JSON.stringify(res, null, 2));
+      environmentChannel.show(true);
     }),
-    vscode.commands.registerCommand("shaderlab.setAnalysisProfile", async () => {
-      if (!client) { return; }
-      const picked = await vscode.window.showQuickPick(["editor", "symbolic"], {
+    vscode.commands.registerCommand("shaderlabLs.setAnalysisProfile", async () => {
+      const picked = await vscode.window.showQuickPick(ANALYSIS_PROFILES, {
         placeHolder: "Select Unity shader analysis profile",
       });
-      if (!picked) { return; }
-      await client.sendRequest("workspace/executeCommand", {
-        command: "shaderlab.setAnalysisProfile",
-        arguments: [picked],
-      });
+      if (!picked || !await execute("shaderlab.setAnalysisProfile", [picked])) { return; }
       updateStatusBar(picked);
     }),
-    vscode.commands.registerCommand("shaderlab.setAnalysisVariant", async () => {
-      if (!client) { return; }
+    vscode.commands.registerCommand("shaderlabLs.setAnalysisVariant", async () => {
       const raw = await vscode.window.showInputBox({
-        prompt: "Enter JSON analysis variant object (e.g. {\"mode\":\"editor\",\"keywords\":[\"_MAIN_LIGHT_SHADOWS\"]})",
+        prompt: "Enter JSON analysis variant object (e.g. {\"mode\":\"editor\",\"definedMacros\":{\"_MAIN_LIGHT_SHADOWS\":1}})",
         value: "{\"mode\":\"editor\"}",
       });
       if (!raw) { return; }
@@ -138,21 +166,22 @@ async function activate(context) {
         vscode.window.showErrorMessage(`Invalid JSON: ${err.message}`);
         return;
       }
-      await client.sendRequest("workspace/executeCommand", {
-        command: "shaderlab.setAnalysisVariant",
-        arguments: [parsed],
-      });
+      if (!await execute("shaderlab.setAnalysisVariant", [parsed])) { return; }
       vscode.window.showInformationMessage("ShaderLab LS: analysis variant updated.");
     }),
-    vscode.commands.registerCommand("shaderlab.restartServer", async () => {
+    vscode.commands.registerCommand("shaderlabLs.restartServer", async () => {
       if (client) {
-        await client.stop();
+        const stopping = client;
         client = null;
+        await stopping.stop();
       }
-      await startClient(context);
-      vscode.window.showInformationMessage("ShaderLab LS restarted.");
-    })
+      if (await startClient(context)) {
+        vscode.window.showInformationMessage("ShaderLab LS restarted.");
+      }
+    }),
   );
+
+  await startClient(context);
 }
 
 async function deactivate() {

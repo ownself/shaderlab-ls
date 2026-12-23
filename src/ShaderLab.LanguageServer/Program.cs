@@ -16,9 +16,10 @@ namespace ShaderLab.LanguageServer
                 return 0;
             }
 
-            if (args.Length != 0)
+            // LSP clients such as vscode-languageclient pass --stdio to select the transport; stdio is the only one.
+            if (args.Length != 0 && !(args.Length == 1 && args[0] == "--stdio"))
             {
-                Console.Error.WriteLine("Usage: ShaderLab.LanguageServer [--version]");
+                Console.Error.WriteLine("Usage: ShaderLab.LanguageServer [--version | --stdio]");
                 return 1;
             }
 

@@ -4,6 +4,12 @@
   "description": "LSP support for Unity ShaderLab (.shader) and HLSL/Cg/Compute (.hlsl, .hlsli, .cginc, .cg, .compute) backed by shaderlab-ls.",
   "version": "0.1.0",
   "publisher": "shaderlab-ls",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ownself/shaderlab-ls.git",
+    "directory": "clients/vscode"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -16,6 +22,9 @@
     "onLanguage:hlsl"
   ],
   "main": "./src/extension.js",
+  "scripts": {
+    "test": "node test/run.js"
+  },
   "contributes": {
     "languages": [
       {
@@ -40,23 +49,23 @@
     ],
     "commands": [
       {
-        "command": "shaderlab.rescanDependencies",
+        "command": "shaderlabLs.rescanDependencies",
         "title": "ShaderLab: Rescan Dependencies"
       },
       {
-        "command": "shaderlab.environmentStatus",
+        "command": "shaderlabLs.environmentStatus",
         "title": "ShaderLab: Show Unity Environment Status"
       },
       {
-        "command": "shaderlab.setAnalysisProfile",
+        "command": "shaderlabLs.setAnalysisProfile",
         "title": "ShaderLab: Switch Analysis Profile"
       },
       {
-        "command": "shaderlab.setAnalysisVariant",
+        "command": "shaderlabLs.setAnalysisVariant",
         "title": "ShaderLab: Configure Analysis Variant"
       },
       {
-        "command": "shaderlab.restartServer",
+        "command": "shaderlabLs.restartServer",
         "title": "ShaderLab: Restart Language Server"
       }
     ],
@@ -86,14 +95,14 @@
         },
         "shaderlab.unity.analysisProfile": {
           "type": "string",
-          "enum": ["editor", "symbolic"],
-          "default": "editor",
-          "description": "Unity preprocessor analysis profile."
+          "enum": ["d3d11", "vulkan", "gles3", "symbolic"],
+          "default": "d3d11",
+          "description": "Graphics API assumed when analyzing preprocessor branches; \"symbolic\" keeps API-dependent branches open."
         },
         "shaderlab.unity.analysisVariant": {
           "type": ["object", "null"],
           "default": null,
-          "description": "Optional explicit Unity analysis variant overrides (mode, defines, keywords)."
+          "description": "Optional explicit Unity analysis variant overrides (mode, platform, definedMacros, undefinedMacros)."
         },
         "shaderlab.unity.editorPaths": {
           "type": "array",
@@ -111,5 +120,8 @@
   },
   "dependencies": {
     "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "^4.0.0"
   }
 }

@@ -166,6 +166,7 @@ namespace ShaderLab.Tests
             start.ArgumentList.Add("--runtimeconfig");
             start.ArgumentList.Add(Path.ChangeExtension(typeof(LspServerTests).Assembly.Location, ".runtimeconfig.json"));
             start.ArgumentList.Add(typeof(LspServer).Assembly.Location);
+            start.ArgumentList.Add("--stdio"); // As sent by vscode-languageclient.
             using Process process = Process.Start(start)!;
             using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             Task<string> errors = process.StandardError.ReadToEndAsync(timeout.Token);
