@@ -4,9 +4,12 @@ const path = require("path");
 const fs = require("fs");
 const vscode = require("vscode");
 const { LanguageClient } = require("vscode-languageclient/node");
+const server = require("./server");
 
 // Matches the values accepted by the server; anything else makes it reject the whole configuration.
 const ANALYSIS_PROFILES = ["d3d11", "vulkan", "gles3", "symbolic"];
+
+const DOWNLOADED = "download";
 
 let client = null;
 let statusBarItem = null;
@@ -40,32 +43,37 @@ function buildInitializationOptions() {
   return options;
 }
 
-function resolveServerCommand(context) {
-  const cfg = vscode.workspace.getConfiguration("shaderlab");
-  const configured = (cfg.get("serverPath", "") || "").trim();
-  if (configured) {
-    if (configured.toLowerCase().endsWith(".dll")) {
-      return { command: "dotnet", args: [configured] };
-    }
-    return { command: configured, args: [] };
-  }
-  // Development fallback relative to repo checkout (clients/vscode -> src/ShaderLab.LanguageServer/bin/Release/net10.0/)
-  const exeName = process.platform === "win32" ? "ShaderLab.LanguageServer.exe" : "ShaderLab.LanguageServer";
+function serverDirectory(context) {
+  return path.join(context.globalStorageUri.fsPath, "server");
+}
+
+/** The server to start as { command, args, source }, or undefined when none is available. */
+function resolveServer(context) {
+  const launch = (file, source) => file.toLowerCase().endsWith(".dll")
+    ? { command: "dotnet", args: [file], source }
+    : { command: file, args: [], source };
+
+  const configured = (vscode.workspace.getConfiguration("shaderlab").get("serverPath", "") || "").trim();
+  if (configured) { return launch(configured, "shaderlab.serverPath"); }
+
+  // Running from a repository checkout: use its build output.
   const repoRoot = path.resolve(context.extensionPath, "..", "..");
-  const candidates = [
-    path.join(repoRoot, "artifacts", "publish", process.platform === "win32" ? "win-x64" : process.platform === "darwin" ? "osx-arm64" : "linux-x64", exeName),
-    path.join(repoRoot, "src", "ShaderLab.LanguageServer", "bin", "Release", "net10.0", exeName),
-    path.join(repoRoot, "src", "ShaderLab.LanguageServer", "bin", "Release", "net10.0", "ShaderLab.LanguageServer.dll"),
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      if (candidate.endsWith(".dll")) {
-        return { command: "dotnet", args: [candidate] };
-      }
-      return { command: candidate, args: [] };
-    }
+  if (fs.existsSync(path.join(repoRoot, "ShaderLab.sln"))) {
+    const exeName = process.platform === "win32" ? "ShaderLab.LanguageServer.exe" : "ShaderLab.LanguageServer";
+    const rid = process.platform === "win32" ? "win-x64" : `${process.platform === "darwin" ? "osx" : "linux"}-${process.arch}`;
+    const release = path.join(repoRoot, "src", "ShaderLab.LanguageServer", "bin", "Release", "net10.0");
+    const built = [
+      path.join(repoRoot, "artifacts", "publish", rid, exeName),
+      path.join(release, exeName),
+      path.join(release, "ShaderLab.LanguageServer.dll"),
+    ].find((candidate) => fs.existsSync(candidate));
+    if (built) { return launch(built, "the repository build"); }
   }
-  return { command: "shaderlab-ls", args: [] };
+
+  const onPath = server.findOnPath();
+  if (onPath) { return launch(onPath, "PATH"); }
+  const downloaded = server.installed(serverDirectory(context));
+  return downloaded && launch(downloaded.path, DOWNLOADED);
 }
 
 function updateStatusBar(profile) {
@@ -75,8 +83,29 @@ function updateStatusBar(profile) {
   statusBarItem.show();
 }
 
+/** Downloads or updates the server with a progress notification. */
+function download(context, title) {
+  return vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title },
+    () => server.update(serverDirectory(context)),
+  );
+}
+
 async function startClient(context) {
-  const server = resolveServerCommand(context);
+  let launch = resolveServer(context);
+  if (!launch) {
+    if (!vscode.workspace.getConfiguration("shaderlab").get("autoInstallServer", true)) {
+      offerInstall(context, "ShaderLab LS: no language server is installed.", "Install");
+      return false;
+    }
+    try {
+      await download(context, "ShaderLab LS: downloading the language server...");
+    } catch (err) {
+      offerInstall(context, `ShaderLab LS could not download the language server: ${err.message}`, "Retry");
+      return false;
+    }
+    launch = resolveServer(context);
+  }
   const initOptions = buildInitializationOptions();
   const clientOptions = {
     documentSelector: [
@@ -91,18 +120,66 @@ async function startClient(context) {
       fileEvents: vscode.workspace.createFileSystemWatcher("**/*.{shader,hlsl,hlsli,cginc,cg,compute}"),
     },
   };
-  const starting = new LanguageClient("shaderlab-ls", "ShaderLab LS", server, clientOptions);
+  const starting = new LanguageClient("shaderlab-ls", "ShaderLab LS", { command: launch.command, args: launch.args }, clientOptions);
   try {
     await starting.start();
   } catch (err) {
     client = null;
     statusBarItem.hide();
-    reportStartFailure(server.command, err);
+    reportStartFailure(launch.command, err);
     return false;
   }
   client = starting;
   updateStatusBar(initOptions.unity.analysisProfile);
   return true;
+}
+
+async function stopClient() {
+  const stopping = client;
+  client = null;
+  // A server that crashed or does not answer must not prevent starting a new one.
+  if (stopping) { await stopping.stop().catch(() => {}); }
+}
+
+/** Installs the latest server and restarts it. In the background, only a completed update is reported. */
+async function updateServer(context, background = false) {
+  const current = resolveServer(context);
+  if (current && current.source !== DOWNLOADED) {
+    if (!background) { vscode.window.showInformationMessage(`ShaderLab LS: the server comes from ${current.source}; update it there.`); }
+    return;
+  }
+  let result;
+  try {
+    result = background
+      ? await server.update(serverDirectory(context))
+      : await download(context, "ShaderLab LS: checking for a server update...");
+  } catch (err) {
+    if (!background) { offerInstall(context, `ShaderLab LS could not update the language server: ${err.message}`, "Retry"); }
+    return;
+  }
+  if (result.changed || !client) {
+    await stopClient();
+    if (!await startClient(context)) { return; }
+  }
+  await server.prune(serverDirectory(context));
+  if (result.changed || !background) {
+    vscode.window.showInformationMessage(`ShaderLab LS: server ${result.version} ${result.changed ? "installed" : "is up to date"}.`);
+  }
+}
+
+// Starting, restarting and updating replace the client, so they run one after another.
+let pending = Promise.resolve();
+function enqueue(operation) {
+  const result = pending.then(operation);
+  pending = result.catch(() => {});
+  return result;
+}
+
+function offerInstall(context, message, action) {
+  // Not awaited: activation must finish even if the message stays open.
+  vscode.window.showErrorMessage(message, action).then((choice) => {
+    if (choice === action) { enqueue(() => updateServer(context)); }
+  });
 }
 
 function reportStartFailure(command, err) {
@@ -169,27 +246,28 @@ async function activate(context) {
       if (!await execute("shaderlab.setAnalysisVariant", [parsed])) { return; }
       vscode.window.showInformationMessage("ShaderLab LS: analysis variant updated.");
     }),
-    vscode.commands.registerCommand("shaderlabLs.restartServer", async () => {
-      if (client) {
-        const stopping = client;
-        client = null;
-        await stopping.stop();
-      }
+    vscode.commands.registerCommand("shaderlabLs.restartServer", () => enqueue(async () => {
+      await stopClient();
       if (await startClient(context)) {
         vscode.window.showInformationMessage("ShaderLab LS restarted.");
       }
-    }),
+    })),
+    vscode.commands.registerCommand("shaderlabLs.updateServer", () => enqueue(() => updateServer(context))),
   );
 
-  await startClient(context);
+  await enqueue(() => startClient(context));
+
+  // Updating the extension also updates the server. Not awaited: the installed server is usable meanwhile.
+  const version = context.extension.packageJSON.version;
+  const previous = context.globalState.get("extensionVersion");
+  if (previous !== version) {
+    await context.globalState.update("extensionVersion", version);
+    if (previous) { enqueue(() => updateServer(context, true)); }
+  }
 }
 
 async function deactivate() {
-  if (client) {
-    const stopping = client;
-    client = null;
-    await stopping.stop();
-  }
+  await stopClient();
 }
 
 module.exports = { activate, deactivate };

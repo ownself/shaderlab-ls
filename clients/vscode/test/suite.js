@@ -40,6 +40,10 @@ async function run() {
   await settings.update("serverPath", working, vscode.ConfigurationTarget.Global);
   await vscode.commands.executeCommand("shaderlabLs.restartServer");
   assert.strictEqual((await status()).profileSource, "configuration");
+
+  // A configured server is left alone by the updater, and stays connected.
+  await vscode.commands.executeCommand("shaderlabLs.updateServer");
+  assert.strictEqual((await status()).profileSource, "configuration");
   console.log("ShaderLab LS extension tests passed.");
 }
 

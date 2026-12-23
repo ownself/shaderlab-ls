@@ -23,7 +23,7 @@
   ],
   "main": "./src/extension.js",
   "scripts": {
-    "test": "node test/run.js"
+    "test": "node --test test/server.test.js && node test/run.js"
   },
   "contributes": {
     "languages": [
@@ -67,6 +67,10 @@
       {
         "command": "shaderlabLs.restartServer",
         "title": "ShaderLab: Restart Language Server"
+      },
+      {
+        "command": "shaderlabLs.updateServer",
+        "title": "ShaderLab: Update Language Server"
       }
     ],
     "configuration": {
@@ -75,7 +79,12 @@
         "shaderlab.serverPath": {
           "type": "string",
           "default": "",
-          "description": "Path to the ShaderLab.LanguageServer Native AOT executable (or .dll launched via dotnet)."
+          "description": "Path to a language server executable (or .dll launched via dotnet). Leave empty to use the one on PATH or the one downloaded by this extension."
+        },
+        "shaderlab.autoInstallServer": {
+          "type": "boolean",
+          "default": true,
+          "description": "Download the language server from GitHub Releases when none is found."
         },
         "shaderlab.diagnostics": {
           "type": "boolean",
@@ -122,6 +131,7 @@
     "vscode-languageclient": "^9.0.1"
   },
   "devDependencies": {
-    "@vscode/test-electron": "^4.0.0"
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1"
   }
 }

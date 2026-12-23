@@ -167,3 +167,21 @@ jobs:
           export SHADERLAB_SERVER="$RUNNER_TEMP/server/shaderlab-ls-linux-x64"
           chmod +x "$SHADERLAB_SERVER"
           xvfb-run -a npm test
+
+      # Release tags set the version; VS Code does not support suffixes such as -beta.1.
+      - name: Package
+        working-directory: clients/vscode
+        run: |
+          version="$(jq -r .version package.json)"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            version="${version%%-*}"
+          fi
+          npx vsce package "$version" --no-git-tag-version --no-update-package-json --out "$RUNNER_TEMP/shaderlab-ls-vscode.vsix"
+
+      - name: Upload extension
+        uses: actions/upload-artifact@v7
+        with:
+          name: shaderlab-ls-vscode
+          path: ${{ runner.temp }}/shaderlab-ls-vscode.vsix
+          if-no-files-found: error

@@ -10,38 +10,15 @@ VS Code client for `shaderlab-ls` supporting Unity ShaderLab (`.shader`) and HLS
   - Markdown Hover (including ~100 HLSL intrinsics & struct/macro signatures), Completion (`CompletionList` with `isIncomplete`), Signature Help, Go to Definition, References (single-document out of the box + optional On-Demand Workspace Index), and certified Local Rename.
 - Status bar switcher for Unity analysis profiles (`d3d11` / `vulkan` / `gles3` / `symbolic`) and commands for dependency rescanning, variant switching, and Unity environment status inspection.
 
-## Setup & Packaging
+## Setup
 
-1. Build or publish the Native AOT server binary from the repository root:
+Download `shaderlab-ls-vscode.vsix` from the [latest release](https://github.com/ownself/shaderlab-ls/releases/latest) and run `Extensions: Install from VSIX...` in VS Code.
 
-   ```sh
-   dotnet publish src/ShaderLab.LanguageServer -c Release -r win-x64 \
-     -p:PublishAot=true -p:NuGetLockFilePath=obj/aot.packages.lock.json \
-     -o artifacts/publish/win-x64
-   ```
+The first time you open a shader, the extension downloads the latest server (about 8 MB) from GitHub Releases and verifies its SHA-256 checksum. The Unity editor is detected automatically. Prebuilt servers exist for Windows x64, Linux x64, and macOS arm64 and x64.
 
-   (Replace `win-x64` with `osx-arm64` / `osx-x64` / `linux-x64` on macOS/Linux.)
+Run `ShaderLab: Update Language Server` to get the latest server; updating the extension also updates it. Older downloads are removed afterwards.
 
-2. Install extension dependencies and package `.vsix` (optional):
-
-   ```sh
-   cd clients/vscode
-   npm install
-   npx @vscode/vsce package
-   ```
-
-3. Configure `shaderlab.serverPath` in VS Code Settings if the binary is installed outside the repository checkout:
-
-   ```json
-   {
-     "shaderlab.serverPath": "C:/path/to/ShaderLab.LanguageServer.exe",
-     "shaderlab.includes": "auto",
-     "shaderlab.unity.analysisProfile": "d3d11",
-     "shaderlab.unity.editorPaths": [
-       "C:/Program Files/Unity/Hub/Editor/2022.3.17f1"
-     ]
-   }
-   ```
+To use your own server, set `shaderlab.serverPath` or put `shaderlab-ls` on `PATH`; it is then never updated by the extension. Set `shaderlab.autoInstallServer` to `false` to be asked before anything is downloaded. If your Unity editor is not found, add it to `shaderlab.unity.editorPaths`.
 
 ## Commands
 
@@ -50,10 +27,19 @@ VS Code client for `shaderlab-ls` supporting Unity ShaderLab (`.shader`) and HLS
 - `ShaderLab: Switch Analysis Profile` (`shaderlabLs.setAnalysisProfile`)
 - `ShaderLab: Configure Analysis Variant` (`shaderlabLs.setAnalysisVariant`)
 - `ShaderLab: Restart Language Server` (`shaderlabLs.restartServer`)
+- `ShaderLab: Update Language Server` (`shaderlabLs.updateServer`)
 
-## Testing
+## Development
 
-Runs the extension in a real VS Code (downloaded on first use) against a server build:
+When the extension runs from a repository checkout, it uses the server built there (`artifacts/publish/<rid>` or `bin/Release`). Package it with:
+
+```sh
+cd clients/vscode
+npm ci
+npx vsce package
+```
+
+`npm test` runs the extension in a real VS Code (downloaded on first use) against a server build:
 
 ```sh
 SHADERLAB_SERVER=/absolute/path/to/ShaderLab.LanguageServer npm test
