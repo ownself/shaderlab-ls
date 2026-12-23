@@ -217,6 +217,9 @@ namespace ShaderLab.Workspaces
             return candidates.Count == 0 ? initial : Discover(root, candidates, token);
         }
 
+        private const int MaxHubEditorsJsonLength = 131072;
+        private const int MaxHubEditorLocations = 16;
+
         internal static IReadOnlyList<string> ParseEnvironmentEditorPaths(string? value)
         {
             if (string.IsNullOrWhiteSpace(value)) { return Array.Empty<string>(); }
@@ -247,45 +250,55 @@ namespace ShaderLab.Workspaces
             return null;
         }
 
+        /// <summary>
+        /// Reads editor locations from Unity Hub's editors.json (object keyed by version) or
+        /// editors-v2.json ({ "data": [ ... ] }). Recorded versions only order the result, because
+        /// Hub keeps them after an editor is replaced in place; callers verify the executable itself.
+        /// </summary>
         internal static IReadOnlyList<string> ParseHubEditorsJson(string json, string version)
         {
-            if (string.IsNullOrWhiteSpace(json) || json.Length > 131072 || string.IsNullOrEmpty(version) || ParseVersion(version) != version)
+            if (string.IsNullOrWhiteSpace(json) || json.Length > MaxHubEditorsJsonLength || string.IsNullOrEmpty(version) || ParseVersion(version) != version)
             { return Array.Empty<string>(); }
-            var results = new List<string>();
+            var matching = new List<string>();
+            var others = new List<string>();
             try
             {
                 using JsonDocument doc = JsonDocument.Parse(json);
-                if (doc.RootElement.ValueKind != JsonValueKind.Object) { return results; }
-                foreach (JsonProperty entry in doc.RootElement.EnumerateObject())
+                if (doc.RootElement.ValueKind != JsonValueKind.Object) { return Array.Empty<string>(); }
+                if (doc.RootElement.TryGetProperty("data", out JsonElement data) && data.ValueKind == JsonValueKind.Array)
                 {
-                    string? entryVersion = ParseVersion(entry.Name);
-                    if (entryVersion == null && entry.Value.ValueKind == JsonValueKind.Object &&
-                        entry.Value.TryGetProperty("version", out JsonElement verProp) && verProp.ValueKind == JsonValueKind.String)
-                    {
-                        entryVersion = ParseVersion(verProp.GetString() ?? "");
-                    }
-                    if (!string.Equals(entryVersion, version, StringComparison.Ordinal)) { continue; }
-                    if (entry.Value.ValueKind != JsonValueKind.Object || !entry.Value.TryGetProperty("location", out JsonElement locProp)) { continue; }
-                    if (locProp.ValueKind == JsonValueKind.String)
-                    {
-                        string? p = locProp.GetString()?.Trim();
-                        if (!string.IsNullOrEmpty(p) && Path.IsPathFullyQualified(p)) { results.Add(WorkspaceFileProvider.Normalize(p)); }
-                    }
-                    else if (locProp.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (JsonElement item in locProp.EnumerateArray())
-                        {
-                            if (item.ValueKind != JsonValueKind.String) { continue; }
-                            string? p = item.GetString()?.Trim();
-                            if (!string.IsNullOrEmpty(p) && Path.IsPathFullyQualified(p)) { results.Add(WorkspaceFileProvider.Normalize(p)); }
-                            if (results.Count >= 16) { break; }
-                        }
-                    }
-                    if (results.Count >= 16) { break; }
+                    foreach (JsonElement entry in data.EnumerateArray()) { AddEntry(null, entry); }
+                }
+                else
+                {
+                    foreach (JsonProperty entry in doc.RootElement.EnumerateObject()) { AddEntry(entry.Name, entry.Value); }
                 }
             }
-            catch (JsonException) { }
-            return results;
+            catch (JsonException) { return Array.Empty<string>(); }
+            return matching.Concat(others).Distinct(WorkspaceFileProvider.PathComparer).Take(MaxHubEditorLocations).ToArray();
+
+            void AddEntry(string? key, JsonElement entry)
+            {
+                if (entry.ValueKind != JsonValueKind.Object || !entry.TryGetProperty("location", out JsonElement location)) { return; }
+                string? recorded = key == null ? null : ParseVersion(key);
+                if (recorded == null && entry.TryGetProperty("version", out JsonElement property) && property.ValueKind == JsonValueKind.String)
+                {
+                    recorded = ParseVersion(property.GetString() ?? "");
+                }
+                List<string> target = string.Equals(recorded, version, StringComparison.Ordinal) ? matching : others;
+                if (location.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement item in location.EnumerateArray()) { AddLocation(item, target); }
+                }
+                else { AddLocation(location, target); }
+            }
+
+            static void AddLocation(JsonElement location, List<string> target)
+            {
+                if (target.Count >= MaxHubEditorLocations || location.ValueKind != JsonValueKind.String) { return; }
+                string? path = location.GetString()?.Trim();
+                if (!string.IsNullOrEmpty(path) && Path.IsPathFullyQualified(path)) { target.Add(WorkspaceFileProvider.Normalize(path)); }
+            }
         }
 
         private static string? HubConfigDirectory()
@@ -331,17 +344,23 @@ namespace ShaderLab.Workspaces
         private static IReadOnlyList<string> ProbeHubEditorsJsonPaths(string version)
         {
             string? hubConfig = HubConfigDirectory();
-            if (string.IsNullOrEmpty(hubConfig)) { return Array.Empty<string>(); }
-            string editorsFile = Path.Combine(hubConfig, "editors.json");
-            try
+            return string.IsNullOrEmpty(hubConfig) ? Array.Empty<string>() : ProbeHubEditorsJsonPaths(hubConfig, version);
+        }
+
+        internal static IReadOnlyList<string> ProbeHubEditorsJsonPaths(string hubConfig, string version)
+        {
+            var results = new List<string>();
+            // Current Hub releases maintain editors-v2.json and may leave editors.json stale; older ones only write editors.json.
+            foreach (string name in new[] { "editors-v2.json", "editors.json" })
             {
-                if (File.Exists(editorsFile))
+                string editorsFile = Path.Combine(hubConfig, name);
+                try
                 {
-                    return ParseHubEditorsJson(ReadBounded(editorsFile, 131072), version);
+                    if (File.Exists(editorsFile)) { results.AddRange(ParseHubEditorsJson(ReadBounded(editorsFile, MaxHubEditorsJsonLength), version)); }
                 }
+                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { }
             }
-            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { }
-            return Array.Empty<string>();
+            return results.Distinct(WorkspaceFileProvider.PathComparer).ToArray();
         }
 
         private static string? ReadEditorProductVersion(string executable)

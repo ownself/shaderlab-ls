@@ -41,10 +41,45 @@ namespace ShaderLab.Tests
                 v2022 = new { version = "2022.3.17f1", location = new[] { absMatch, "relative/ignored" } }
             });
             var matched = UnityEnvironment.ParseHubEditorsJson(editorsJson, "2022.3.17f1");
-            Assert.Single(matched);
-            Assert.Equal(WorkspaceFileProvider.Normalize(absMatch), matched[0]);
-            Assert.Empty(UnityEnvironment.ParseHubEditorsJson(editorsJson, "2020.3.13f1"));
+            Assert.Equal(new[] { WorkspaceFileProvider.Normalize(absMatch), WorkspaceFileProvider.Normalize(absOther) }, matched);
+            // Recorded versions can be stale, so other entries stay candidates for executable verification.
+            Assert.Equal(2, UnityEnvironment.ParseHubEditorsJson(editorsJson, "2020.3.13f1").Count);
             Assert.Empty(UnityEnvironment.ParseHubEditorsJson("not-json", "2022.3.17f1"));
+        }
+
+        [Fact]
+        public void HubEditorsProbeReadsBothFormatsWithMatchingVersionFirst()
+        {
+            string hub = Path.Combine(Path.GetTempPath(), "shaderlab-hub-" + Guid.NewGuid().ToString("N"));
+            string legacy = Path.Combine(hub, "legacy", "Unity.exe");
+            string replaced = Path.Combine(hub, "replaced", "Unity.exe");
+            string exact = Path.Combine(hub, "exact", "Unity.exe");
+            Directory.CreateDirectory(hub);
+            try
+            {
+                Assert.Empty(UnityEnvironment.ProbeHubEditorsJsonPaths(hub, "2020.3.13f1"));
+
+                File.WriteAllText(Path.Combine(hub, "editors.json"),
+                    JsonSerializer.Serialize(new { old = new { version = "2020.3.1f1", location = new[] { legacy, replaced } } }));
+                File.WriteAllText(Path.Combine(hub, "editors-v2.json"), JsonSerializer.Serialize(new
+                {
+                    schema_version = "2",
+                    data = new object[]
+                    {
+                        new { version = "2020.3.2f1", location = new[] { replaced } },
+                        new { version = "2020.3.13f1", location = new[] { exact } },
+                        new { version = "2020.3.13f1" },
+                        "malformed"
+                    }
+                }));
+                Assert.Equal(new[] { exact, replaced, legacy }.Select(path => WorkspaceFileProvider.Normalize(path)),
+                    UnityEnvironment.ProbeHubEditorsJsonPaths(hub, "2020.3.13f1"));
+
+                // A damaged file must not hide the other one.
+                File.WriteAllText(Path.Combine(hub, "editors-v2.json"), "{");
+                Assert.Equal(2, UnityEnvironment.ProbeHubEditorsJsonPaths(hub, "2020.3.13f1").Count);
+            }
+            finally { Directory.Delete(hub, true); }
         }
 
         [Fact]
