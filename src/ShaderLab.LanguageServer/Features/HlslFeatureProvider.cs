@@ -397,7 +397,9 @@ namespace ShaderLab.LanguageServer.Features
                 {
                     if (member)
                     {
-                        var memberItems = query.Candidates.GroupBy(c => c.Symbol.Name).Select(group => new CompletionItem { Label = group.Key, Kind = 5, Detail = string.Join(" | ", group.Select(c => c.Symbol.Type.Name).Distinct()) }).ToList();
+                        var memberItems = query.Candidates.GroupBy(c => c.Symbol.Name).Select(group => new CompletionItem { Label = group.Key,
+                            Kind = group.First().Symbol.Kind == HlslSymbolKind.Function ? 2 : 5,
+                            Detail = string.Join(" | ", group.Select(c => c.Symbol.Kind == HlslSymbolKind.Function ? (c.Symbol.Signature ?? c.Symbol.Type.Name) : c.Symbol.Type.Name).Distinct()) }).ToList();
                         return new CompletionList { IsIncomplete = query.Truncated, Items = memberItems };
                     }
                     var nameItems = query.Candidates.GroupBy(s => s.Symbol.Name).Select(group => new CompletionItem { Label = group.Key,
@@ -426,7 +428,9 @@ namespace ShaderLab.LanguageServer.Features
                 {
                     var members = GuardedLookup.CompleteMembers(analysis.Guarded, analysis.GuardedConditions, analysis.Document.Uri, offset, guardedPrefix, cancellation);
                     if (members.Status == GuardedQueryStatus.BudgetExceeded) { throw new GuardedQueryBudgetException(members.Limitation ?? "Guarded member completion budget exceeded."); }
-                    return new CompletionList { IsIncomplete = members.Truncated, Items = members.Candidates.GroupBy(c => c.Symbol.Name).Select(group => new CompletionItem { Label = group.Key, Kind = 5, Detail = string.Join(" | ", group.Select(c => c.Symbol.Type.Name).Distinct()) }).ToList() };
+                    return new CompletionList { IsIncomplete = members.Truncated, Items = members.Candidates.GroupBy(c => c.Symbol.Name).Select(group => new CompletionItem { Label = group.Key,
+                        Kind = group.First().Symbol.Kind == HlslSymbolKind.Function ? 2 : 5,
+                        Detail = string.Join(" | ", group.Select(c => c.Symbol.Kind == HlslSymbolKind.Function ? (c.Symbol.Signature ?? c.Symbol.Type.Name) : c.Symbol.Type.Name).Distinct()) }).ToList() };
                 }
                 var symbols = GuardedLookup.CompleteNamesCore(analysis.Guarded, analysis.GuardedConditions, analysis.Document.Uri, offset, guardedPrefix, out bool truncated, cancellation);
                 var guardedItems = symbols.GroupBy(s => s.Symbol.Name).Select(group => new CompletionItem { Label = group.Key,
@@ -491,7 +495,7 @@ namespace ShaderLab.LanguageServer.Features
             {
                 HlslToken? owner = tokens.LastOrDefault(t => t.Span.End <= previous.Span.Start && t.Kind != HlslTokenKind.EndOfFile);
                 HlslType? type = owner == null ? null : entry.ExpressionTypes.Where(p => p.Key.Span.End == owner.Span.End).OrderBy(p => p.Key.Span.Length).Select(p => p.Value).FirstOrDefault();
-                candidates = type == null ? Array.Empty<HlslSymbol>() : type.StructureCandidates.SelectMany(s => s.Members!.Symbols).Where(s => s.Kind == HlslSymbolKind.Field);
+                candidates = type == null ? Array.Empty<HlslSymbol>() : type.StructureCandidates.SelectMany(s => s.Members!.Symbols).Where(s => s.Kind == HlslSymbolKind.Field || s.Kind == HlslSymbolKind.Function);
             }
             else
             {

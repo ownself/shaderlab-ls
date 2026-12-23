@@ -777,8 +777,10 @@ namespace ShaderLab.Tests
             string method = "float global; struct S {float method(){return global;}};";
             var methodSource = new ShaderLab.Text.TextSnapshot(method, 1);
             var methodInput = ShaderLab.Preprocessing.GuardedPreprocessor.Process(ShaderLab.Syntax.Hlsl.HlslSource.FromDocument(methodSource), uri);
-            var unsupported = GuardedDeclarations.BuildStructural(methodInput, snapshot, uri, methodSource);
-            Assert.NotEmpty(unsupported.Limitations); Assert.Empty(unsupported.Declarations);
+            var withMethod = GuardedDeclarations.BuildStructural(methodInput, snapshot, uri, methodSource);
+            Assert.Empty(withMethod.Limitations);
+            Assert.Contains(withMethod.Members, m => m.Symbol.Name == "method" && m.Symbol.Kind == ShaderLab.Semantics.HlslSymbolKind.Function);
+            Assert.DoesNotContain(withMethod.Declarations, d => d.Symbol.Name == "method");
         }
         [Fact]
         public void GuardedRecursiveLookupKeepsEarlierOverloadsAndStructMembersStayScoped()

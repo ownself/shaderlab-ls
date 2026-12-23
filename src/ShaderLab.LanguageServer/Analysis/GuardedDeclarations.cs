@@ -94,12 +94,6 @@ namespace ShaderLab.LanguageServer.Analysis
         public IReadOnlyList<GuardedRegionAnalysis> Regions { get; }
         public IReadOnlyList<GuardedDeclaration> Declarations { get; }
         public IReadOnlyList<string> Limitations { get; }
-        private static bool HasUnknownType(HlslType type)
-        {
-            int depth = 0;
-            while (type.ElementType != null && depth++ < 64) { type = type.ElementType; }
-            return depth >= 64 || type.Kind == HlslTypeKind.Unknown;
-        }
         // Cumulative parsing of one Program and its entered dependency closure, including
         // repeated struct shells; independent of each source's lexical admission limit.
         internal const int MaximumProgramParseTokens = 200000;
@@ -166,26 +160,13 @@ namespace ShaderLab.LanguageServer.Analysis
                     if (parsed.Semantics.Parse.Diagnostics.Count != 0 || parsed.Semantics.RootScope.Symbols.Count != 1)
                     { limitations.Add("Guarded structure member is incomplete."); return new GuardedDeclarations(new List<GuardedDeclaration>(), limitations); }
                     var owner = parsed.Semantics.RootScope.Symbols[0];
-                    if (owner.Members != null && owner.Members.Symbols.Any(s => s.Kind == HlslSymbolKind.Function))
-                    {
-                        var symbols = owner.Members.Symbols;
-                        int methods = symbols.Count(s => s.Kind == HlslSymbolKind.Function);
-                        int unknown = symbols.Count(s => HasUnknownType(s.Type));
-                        string reason = "Guarded struct member unsupported: methods=" + methods + ", unknownTypes=" + unknown + ", members=" + symbols.Count + ", typeKinds=" +
-                            string.Join(",", symbols.GroupBy(s => s.Type.Kind).OrderBy(g => g.Key).Select(g => g.Key + ":" + g.Count()));
-                        limitations.Add(reason);
-                        var details = new List<GuardedRejectionDetail>();
-                        var header = scope.Header.FirstOrDefault();
-                        details.Add(new GuardedRejectionDetail("structScope", "scope=" + scope.Id + ", headerTokens=" + scope.Header.Count, header?.Uri, header?.Span));
-                        foreach (var symbol in symbols.Where(s => s.Kind == HlslSymbolKind.Function || HasUnknownType(s.Type)).Take(15))
-                        {
-                            var physical = parsed.Original(symbol.Declaration);
-                            details.Add(new GuardedRejectionDetail("structMember", reason, physical?.Uri, physical?.Span));
-                        }
-                        return new GuardedDeclarations(new List<GuardedDeclaration>(), limitations) { RejectionDetails = details.AsReadOnly() };
-                    }
                     if (owner.Members != null)
-                    { foreach (var symbol in owner.Members.Symbols) { members.Add(new GuardedAggregateMember(scope.Id, field.Condition, symbol, parsed, field.Ordinal, field.IncludeInstance)); } }
+                    {
+                        foreach (var symbol in owner.Members.Symbols)
+                        {
+                            members.Add(new GuardedAggregateMember(scope.Id, field.Condition, symbol, parsed, field.Ordinal, field.IncludeInstance));
+                        }
+                    }
                 }
             }
             GuardedDeclaredTypes declaredTypes;

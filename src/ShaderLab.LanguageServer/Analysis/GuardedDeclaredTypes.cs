@@ -55,7 +55,8 @@ namespace ShaderLab.LanguageServer.Analysis
             var slots = new List<Slot>(); int edgeCount = 0;
             foreach (var member in members)
             {
-                Tick(); if (!Named(member.Symbol.Type)) { continue; }
+                // Struct member methods do not introduce by-value field storage cycles.
+                Tick(); if (member.Symbol.Kind == HlslSymbolKind.Function || !Named(member.Symbol.Type)) { continue; }
                 var slot = Resolve(member.Composition, member.Symbol, member.Ordinal, member.IncludeInstance, member.Condition, Tick, cancellation);
                 if (slot == null || slot.Edges.Any(e => e.Target.Container == member.Container)) { RejectedMember = member; return false; }
                 edgeCount += slot.Edges.Count;

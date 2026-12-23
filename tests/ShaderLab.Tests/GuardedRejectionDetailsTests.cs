@@ -55,7 +55,6 @@ namespace ShaderLab.Tests
         }
         [Theory]
         [InlineData("MissingType hidden;", 0, 1)]
-        [InlineData("float hidden(){return 1;}", 1, 0)]
         public void StructRejectionRetainsPhysicalEvidenceAndRejectsUnrelatedFunction(string member, int methods, int unknown)
         {
             string root = Path.Combine(Path.GetTempPath(), "rejection-details-" + Guid.NewGuid()); Directory.CreateDirectory(root);
@@ -79,6 +78,63 @@ namespace ShaderLab.Tests
                 Assert.Equal(text.IndexOf("hidden", StringComparison.Ordinal), detail.Span!.Value.Start);
                 Assert.Equal(6, detail.Span.Value.Length);
                 Assert.Contains(index.RejectionDetails.Items, d => d.Stage == "structScope" && d.Uri == uri && d.Span!.Value.Start == prefix.Length);
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
+        [Fact]
+        public void StructMemberMethodsAreAdmittedForDefinitionHoverCompletionAndUnrelatedFunctions()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "struct-methods-" + Guid.NewGuid()); Directory.CreateDirectory(root);
+            try
+            {
+                string text =
+                    "struct UnityTexture2D\n" +
+                    "{\n" +
+                    "    float4 texelSize;\n" +
+                    "    float4 Sample(float2 uv) { return texelSize; }\n" +
+                    "};\n" +
+                    "float independent() { return 1.0; }\n" +
+                    "float4 use(UnityTexture2D t, float2 uv)\n" +
+                    "{\n" +
+                    "    float x = independent();\n" +
+                    "    return t.Sample(uv) + t.texelSize + x;\n" +
+                    "}\n";
+                string path = Path.Combine(root, "main.hlsl"), uri = new Uri(path).AbsoluteUri;
+                File.WriteAllText(path, text);
+                var documents = new DocumentStore();
+                documents.Open(uri, "hlsl", text, 1);
+                var host = new DocumentAnalysis(documents.Get(uri)!);
+                var provider = new WorkspaceFileProvider(documents);
+                EntryDependencies.Capture(host, provider, new IncludeConfiguration(root), default);
+
+                var route = Assert.Single(host.RoutedEntries);
+                Assert.Equal(GuardedAnalysisStatus.Accepted, route.Analysis.Status);
+                Assert.Contains(route.Analysis.Members, m => m.Symbol.Name == "Sample" && m.Symbol.Kind == ShaderLab.Semantics.HlslSymbolKind.Function);
+                Assert.Contains(route.Analysis.Members, m => m.Symbol.Name == "texelSize" && m.Symbol.Kind == ShaderLab.Semantics.HlslSymbolKind.Field);
+
+                // Definition & Hover on struct member method t.Sample
+                int callOffset = text.IndexOf("t.Sample", StringComparison.Ordinal) + 2;
+                var defs = ShaderLab.LanguageServer.Features.HlslFeatureProvider.Definitions(host, callOffset);
+                var def = Assert.Single(defs);
+                Assert.Equal(3, def.Range.Start.Line);
+                var hover = ShaderLab.LanguageServer.Features.HlslFeatureProvider.Hover(host, callOffset);
+                Assert.NotNull(hover);
+                Assert.Contains("Sample", hover!.Contents.Value);
+
+                // Member completion after t. includes both field (Kind=5) and method (Kind=2)
+                var completion = ShaderLab.LanguageServer.Features.HlslFeatureProvider.CompletionWithStatus(host, callOffset);
+                Assert.Contains(completion.Items, i => i.Label == "Sample" && i.Kind == 2);
+                Assert.Contains(completion.Items, i => i.Label == "texelSize" && i.Kind == 5);
+
+                // Unrelated function definition in the same file remains unaffected
+                int indepCall = text.LastIndexOf("independent", StringComparison.Ordinal);
+                var indepDefs = ShaderLab.LanguageServer.Features.HlslFeatureProvider.Definitions(host, indepCall);
+                Assert.Single(indepDefs);
+
+                // Diagnostics produce zero false-positive missing-field errors on t.Sample
+                var diags = ShaderLab.LanguageServer.Features.DiagnosticsProvider.Build(host);
+                Assert.Empty(diags.Diagnostics);
             }
             finally { Directory.Delete(root, true); }
         }
