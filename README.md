@@ -13,7 +13,7 @@
 | 导航与理解 | `documentSymbol`（ShaderLab + 独立/嵌入式 HLSL 层级）、`definition`（含物理声明与宏回退）、`documentLink`（`#include` 跳转）、`references`（默认开箱单文档 + 可选 On-Demand 工作区索引）、`documentHighlight`、`workspace/symbol` |
 | 悬停与补全 | Markdown `hover`（符号/结构体/宏 + 约 100 个 HLSL 内置函数文档）、`completion`（超限返回 `CompletionList` + `isIncomplete: true`）、`signatureHelp` |
 | 编辑与可视化 | 经假设快照重解析+重绑定认证的 `prepareRename`/`rename`（支持向量/矩阵/成员/swizzle/`#pragma`/独立 `.hlsl` 封闭函数局部重命名）、`foldingRange`、`semanticTokens/full` |
-| 客户端 | Neovim 插件（[`clients/neovim/`](clients/neovim/README.md)）、VS Code 扩展（[`clients/vscode/`](clients/vscode/README.md)） |
+| 客户端 | Neovim 插件（[`shaderlab.nvim`](https://github.com/ownself/shaderlab.nvim)）、VS Code 扩展（[`clients/vscode/`](clients/vscode/README.md)） |
 
 ## 开发环境
 
@@ -129,14 +129,18 @@ git push origin v0.1.0-beta.1
 - `initializationOptions` / `workspace/didChangeConfiguration`（`settings.shaderlab`）支持：
   - `diagnostics`（`boolean`，默认 `true`）、`logLevel`（`"off"` / `"warning"` / `"info"`）
   - `includes`（`"auto"`、显式对象或 `null`）
-  - `unity`: `{ analysisProfile: "editor" | "symbolic", analysisVariant, editorPaths }`
+  - `unity`: `{ analysisProfile: "d3d11" | "vulkan" | "gles3" | "symbolic", analysisVariant, editorPaths }`
   - `workspaceIndex`: `{ roots, excludedSubtrees, editableRoots, strategy: "onDemand" | "legacy" }`（默认 `"onDemand"`；未配置时 `textDocument/references` 仍默认提供单文档确定引用）
 - 自定义命令（`workspace/executeCommand`）：`shaderlab.rescanDependencies`、`shaderlab.referenceStatus`、`shaderlab.definitionStatus`、`shaderlab.environmentStatus`、`shaderlab.setAnalysisProfile`、`shaderlab.setAnalysisVariant`。
 - 仍遵守 Fail-Closed 原则：不猜测未选定的宏变体或重载；`UnsupportedSyntax` 保持 Warning 而非 Unity 编译错误；`LocalRename` 仅在通过假设快照全量重解析与重绑定等价证明时返回编辑，对函数体内嵌 `#ifdef`/跨文件符号保守拒绝。单次诊断发布上限 200 条；单文档上限 4 Mi UTF-16 单位。
 
 ## 客户端与规划文档
 
-- Neovim 插件：[`clients/neovim/README.md`](clients/neovim/README.md)
+- Neovim 插件：[`shaderlab.nvim`](https://github.com/ownself/shaderlab.nvim)；仓库内的 [`clients/neovim/`](clients/neovim/README.md) 仅用于开发测试
 - VS Code 扩展：[`clients/vscode/README.md`](clients/vscode/README.md)
 - 商业项目适配与质量改进计划（M1～M5）：[`docs/plans/commercial-readiness-and-quality-improvements.md`](docs/plans/commercial-readiness-and-quality-improvements.md)
 - 历史阶段设计文档：[`docs/stage-2-interactive-shaderlab.md`](docs/stage-2-interactive-shaderlab.md)、[`docs/stage-3-hlsl-frontend.md`](docs/stage-3-hlsl-frontend.md)、[`docs/hlsl-editor-features.md`](docs/hlsl-editor-features.md)、[`docs/validation/README.md`](docs/validation/README.md)。
+
+## 许可证
+
+[MIT](LICENSE)

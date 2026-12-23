@@ -1,5 +1,7 @@
 # ShaderLab LS — Neovim 开发测试插件
 
+> 日常使用请安装 [`shaderlab.nvim`](https://github.com/ownself/shaderlab.nvim)，它会自动下载服务器，无需配置。本目录用于针对本地构建的开发和集成测试。
+
 要求 Neovim 0.11+（当前实测 0.12.6）和 PATH 中的 .NET 10（或 Native AOT 二进制）。当前服务器支持 ShaderLab 与独立 `.hlsl`/`.cginc`/`.compute` 诊断、层级大纲（`documentSymbol`）、折叠（`foldingRange`）、`#include` 跳转链接（`documentLink`）、读写高亮（`documentHighlight`）、语义着色（`semanticTokens/full`）、工作区符号跳转（`workspace/symbol`）、Markdown 悬停（含约 100 个 HLSL 内置函数与结构体/宏文档）、补全（`CompletionList` + `isIncomplete`）、签名帮助、定义跳转、默认开箱单文档引用（`references`）及经等价认证的局部重命名（`rename`）。VS Code 用户可使用同仓 [`clients/vscode/`](../vscode/README.md)。
 
 ## 构建
