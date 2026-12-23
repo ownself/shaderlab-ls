@@ -33,6 +33,8 @@ namespace ShaderLab.Tests
             Assert.Equal(0, session.Server.ExitCode);
             Assert.Equal(-32002, Error(session.Messages[0]));
             JsonElement capabilities = session.Messages[1].GetProperty("result").GetProperty("capabilities");
+            Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$", LspServer.Version);
+            Assert.Equal(LspServer.Version, session.Messages[1].GetProperty("result").GetProperty("serverInfo").GetProperty("version").GetString());
             Assert.Equal("utf-16", capabilities.GetProperty("positionEncoding").GetString());
             Assert.Equal(2, capabilities.GetProperty("textDocumentSync").GetProperty("change").GetInt32());
             Assert.True(capabilities.GetProperty("documentSymbolProvider").GetBoolean());

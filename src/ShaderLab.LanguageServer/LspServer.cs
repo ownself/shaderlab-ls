@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Reflection;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,6 +17,10 @@ namespace ShaderLab.LanguageServer
 
     public sealed partial class LspServer
     {
+        /// <summary>Set from ServerVersion in the project file; release builds pass the tag.</summary>
+        internal static string Version { get; } =
+            typeof(LspServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
+
         private readonly JsonRpcConnection connection;
         private readonly TextWriter log;
         private readonly Queue<string> deferredDiagnostics = new Queue<string>();
@@ -128,7 +133,7 @@ namespace ShaderLab.LanguageServer
             }
             RefreshEnvironment(null, token);
             State = ServerState.AwaitingInitialized;
-            using JsonDocument result = JsonDocument.Parse("{\"capabilities\":{\"positionEncoding\":\"utf-16\",\"executeCommandProvider\":{\"commands\":[\"shaderlab.rescanDependencies\",\"shaderlab.referenceStatus\",\"shaderlab.definitionStatus\",\"shaderlab.environmentStatus\",\"shaderlab.setAnalysisVariant\",\"shaderlab.setAnalysisProfile\"]},\"textDocumentSync\":{\"openClose\":true,\"change\":2},\"documentSymbolProvider\":true,\"documentLinkProvider\":{\"resolveProvider\":false},\"foldingRangeProvider\":true,\"documentHighlightProvider\":true,\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"namespace\",\"type\",\"struct\",\"parameter\",\"variable\",\"property\",\"function\",\"macro\",\"keyword\",\"modifier\",\"comment\"],\"tokenModifiers\":[\"declaration\",\"readonly\",\"deprecated\"]},\"full\":true},\"workspaceSymbolProvider\":true,\"hoverProvider\":true,\"definitionProvider\":true,\"renameProvider\":{\"prepareProvider\":true},\"referencesProvider\":true,\"signatureHelpProvider\":{\"triggerCharacters\":[\"(\",\",\"]},\"completionProvider\":{\"resolveProvider\":false,\"triggerCharacters\":[\".\"]}},\"serverInfo\":{\"name\":\"shaderlab-ls\",\"version\":\"0.1.0-dev\"}}");
+            using JsonDocument result = JsonDocument.Parse("{\"capabilities\":{\"positionEncoding\":\"utf-16\",\"executeCommandProvider\":{\"commands\":[\"shaderlab.rescanDependencies\",\"shaderlab.referenceStatus\",\"shaderlab.definitionStatus\",\"shaderlab.environmentStatus\",\"shaderlab.setAnalysisVariant\",\"shaderlab.setAnalysisProfile\"]},\"textDocumentSync\":{\"openClose\":true,\"change\":2},\"documentSymbolProvider\":true,\"documentLinkProvider\":{\"resolveProvider\":false},\"foldingRangeProvider\":true,\"documentHighlightProvider\":true,\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"namespace\",\"type\",\"struct\",\"parameter\",\"variable\",\"property\",\"function\",\"macro\",\"keyword\",\"modifier\",\"comment\"],\"tokenModifiers\":[\"declaration\",\"readonly\",\"deprecated\"]},\"full\":true},\"workspaceSymbolProvider\":true,\"hoverProvider\":true,\"definitionProvider\":true,\"renameProvider\":{\"prepareProvider\":true},\"referencesProvider\":true,\"signatureHelpProvider\":{\"triggerCharacters\":[\"(\",\",\"]},\"completionProvider\":{\"resolveProvider\":false,\"triggerCharacters\":[\".\"]}},\"serverInfo\":{\"name\":\"shaderlab-ls\",\"version\":\"" + JsonEncodedText.Encode(Version) + "\"}}");
             return Task.FromResult(result.RootElement.Clone());
         }
 

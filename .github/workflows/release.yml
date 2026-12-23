@@ -33,3 +33,5 @@ jobs:
         with:
           files: release/*
           fail_on_unmatched_files: true
+          # v1.2.3-beta.1 and similar are prereleases and never become "latest".
+          prerelease: ${{ contains(github.ref_name, '-') }}

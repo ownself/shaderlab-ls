@@ -59,6 +59,19 @@ dotnet publish src/ShaderLab.LanguageServer -c Release -r win-x64 \
 
 按目标平台替换 RID（`win-x64` / `osx-arm64` / `osx-x64` / `linux-x64`）。传入 `-p:NuGetLockFilePath=obj/aot.packages.lock.json` 可隔离 AOT 发布临时锁文件，避免污染 Git 追踪的 `src/*/packages.lock.json`（从而保证常规 `dotnet restore ShaderLab.sln --locked-mode` 始终干净通过）。默认开发构建不启用 AOT；生产模块启用 AOT 兼容分析与 `TreatWarningsAsErrors`。测试框架不进入服务器发布依赖。请只发布服务器项目，不要对整个解决方案设置 `PublishAot`。
 
+## 发布
+
+推送版本 tag 即可发布：GitHub Actions 先运行全部测试并构建各平台程序，全部通过后才创建 Release。
+
+```sh
+git tag v0.1.0-beta.1
+git push origin v0.1.0-beta.1
+```
+
+- tag 格式为 `v主.次.修订`，可带后缀；带后缀的（如 `v0.1.0-beta.1`）自动标记为预发布。
+- 程序版本号（`--version` 与 LSP `serverInfo`）取自 tag。非发布构建使用 `ShaderLab.LanguageServer.csproj` 中 `ServerVersion` 的默认值，CI 会在其后附加运行编号。
+- 手动指定版本时传入 `-p:ServerVersion=1.2.3`，不要传 `-p:Version`：后者会改变锁文件中的项目版本，导致 `--locked-mode` 还原失败。
+
 ## 结构
 
 | 项目 | 职责 |

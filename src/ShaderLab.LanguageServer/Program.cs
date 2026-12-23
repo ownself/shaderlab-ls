@@ -12,7 +12,7 @@ namespace ShaderLab.LanguageServer
         {
             if (args.Length == 1 && args[0] == "--version")
             {
-                Console.Out.WriteLine("shaderlab-ls 0.1.0-dev");
+                Console.Out.WriteLine("shaderlab-ls " + LspServer.Version);
                 return 0;
             }
 

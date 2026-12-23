@@ -7,6 +7,11 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- CI passes the release tag as ServerVersion. Do not pass Version globally: project
+         versions are recorded in packages.lock.json and would break locked restores. -->
+    <ServerVersion Condition="'$(ServerVersion)' == ''">0.1.0-dev</ServerVersion>
+    <Version>$(ServerVersion)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
 </Project>

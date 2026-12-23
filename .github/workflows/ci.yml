@@ -89,19 +89,42 @@ jobs:
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
 
+      # Release tags (v1.2.3, v1.2.3-beta.1) set the version; other builds use the
+      # default from the project file plus the run number, e.g. 0.1.0-dev.42.
+      - name: Determine version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Tag '$GITHUB_REF_NAME' is not a version tag such as v1.2.3 or v1.2.3-beta.1"
+              exit 1
+            fi
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(dotnet msbuild src/ShaderLab.LanguageServer -getProperty:ServerVersion | tr -d '\r').$GITHUB_RUN_NUMBER"
+          fi
+          echo "Version: $version"
+          echo "SERVER_VERSION=$version" >> "$GITHUB_ENV"
+
       - name: Publish
         shell: bash
         run: |
           dotnet --version
           dotnet publish src/ShaderLab.LanguageServer -c Release -r ${{ matrix.rid }} \
             -p:PublishAot=true -p:NuGetLockFilePath=obj/aot.packages.lock.json \
+            -p:ServerVersion="$SERVER_VERSION" \
             -o artifacts/publish/${{ matrix.rid }}
 
       - name: Smoke test and collect binary
         shell: bash
         run: |
           binary="artifacts/publish/${{ matrix.rid }}/ShaderLab.LanguageServer${{ matrix.ext }}"
-          "$binary" --version
+          actual="$("$binary" --version | tr -d '\r')"
+          echo "$actual"
+          if [[ "$actual" != "shaderlab-ls $SERVER_VERSION" ]]; then
+            echo "::error::Expected 'shaderlab-ls $SERVER_VERSION' but got '$actual'"
+            exit 1
+          fi
           mkdir -p artifacts/release
           cp "$binary" "artifacts/release/shaderlab-ls-${{ matrix.rid }}${{ matrix.ext }}"
 
