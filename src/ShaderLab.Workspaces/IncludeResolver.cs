@@ -83,7 +83,7 @@ namespace ShaderLab.Workspaces
                 {
                     string[] parts = portable.Split('/', 3);
                     if (parts.Length != 3 || parts[1] == ".." || parts[1] == ".") { return new IncludeResolution(null, attempts, "Invalid package path.", IncludeFailureKind.Error); }
-                    string? package = FindPackage(configuration.ProjectRoot, parts[1], attempts, Read, dependencies, cancellation, out string? problem);
+                    string? package = FindPackage(configuration.ProjectRoot, configuration.UnityIncludeDirectory, parts[1], attempts, Read, dependencies, cancellation, out string? problem);
                     if (package == null) { return new IncludeResolution(null, attempts, problem); }
                     string target = Path.GetFullPath(Path.Combine(package, parts[2]));
                     if (!Inside(package, target)) { return new IncludeResolution(null, attempts, "Package include escapes its package root.", IncludeFailureKind.Error); }
@@ -118,7 +118,7 @@ namespace ShaderLab.Workspaces
         private static bool Inside(string root, string target)
         { return target.StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal); }
 
-        private static string? FindPackage(string root, string name, List<string> attempts, Func<string, WorkspaceFile?> read, DependencySnapshot? dependencies, CancellationToken cancellation, out string? problem)
+        private static string? FindPackage(string root, string? unityIncludeDirectory, string name, List<string> attempts, Func<string, WorkspaceFile?> read, DependencySnapshot? dependencies, CancellationToken cancellation, out string? problem)
         {
             problem = null;
             string embedded = Path.Combine(root, "Packages", name);
@@ -179,8 +179,9 @@ namespace ShaderLab.Workspaces
                 problem = "Configured local package is missing or has a different package name."; return null;
             }
             version ??= requested;
-            // Registry versions only. Git/hash packages need an explicit verified mapping later.
-            if (version == null || !IsSupportedPackageVersion(version) || source != null && source != "registry")
+            // Registry and Unity 6+ builtin packages (resolved strictly via verified package.json metadata).
+            // Git/hash-only packages without a supported version still require an explicit verified mapping.
+            if (version == null || !IsSupportedPackageVersion(version) || (source != null && source != "registry" && source != "builtin"))
             { problem = "Package has no supported exact registry version or local mapping."; return null; }
             string cache = Path.Combine(root, "Library", "PackageCache");
             attempts.Add(Path.Combine(cache, name + "@*", "package.json"));
@@ -194,6 +195,24 @@ namespace ShaderLab.Workspaces
                 if (MatchesPackage(directory, name, version, read, dependencies)) { matches.Add(directory); }
             }
             if (matches.Count == 1) { return matches[0]; }
+            if (matches.Count == 0 && source == "builtin" && !string.IsNullOrEmpty(unityIncludeDirectory))
+            {
+                // Fallback to Unity Editor's BuiltInPackages directory when Library/PackageCache is not yet populated.
+                string? resourcesDir = Path.GetDirectoryName(unityIncludeDirectory);
+                if (!string.IsNullOrEmpty(resourcesDir))
+                {
+                    string[] builtInCandidates =
+                    {
+                        Path.Combine(resourcesDir, "PackageManager", "BuiltInPackages", name),
+                        Path.Combine(resourcesDir, "Resources", "PackageManager", "BuiltInPackages", name)
+                    };
+                    foreach (string builtInDir in builtInCandidates.Distinct(WorkspaceFileProvider.PathComparer))
+                    {
+                        attempts.Add(Path.Combine(builtInDir, "package.json"));
+                        if (MatchesPackage(builtInDir, name, version, read, dependencies)) { return builtInDir; }
+                    }
+                }
+            }
             problem = matches.Count == 0 ? "Matching package version was not found." : "Multiple directories match the locked package version.";
             return null;
         }

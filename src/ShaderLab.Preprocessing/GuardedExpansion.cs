@@ -59,7 +59,7 @@ namespace ShaderLab.Preprocessing
                     if (MacroEnvironment.Identifier(token.Text)) { pending.Enqueue(token.Text); }
                 }
             }
-            void Visit(PresenceCondition active, MacroEnvironment environment, HashSet<string> selected, Queue<string> pending)
+            void Visit(PresenceCondition active, MacroEnvironment environment, HashSet<string> selected, Queue<string> pending, int pasteRound)
             {
                 cancellation.ThrowIfCancellationRequested();
                 if (conditions.IsSatisfiable(active, cancellation) == false) { return; }
@@ -102,16 +102,16 @@ namespace ShaderLab.Preprocessing
                             fork.Define(binding.Definition);
                             Enqueue(next, binding.Definition.Replacement);
                         }
-                        Visit(branch, fork, new HashSet<string>(selected, StringComparer.Ordinal), next);
+                        Visit(branch, fork, new HashSet<string>(selected, StringComparer.Ordinal), next, pasteRound);
                     }
                     var unknown = conditions.And(active, conditions.Not(covered));
                     if (conditions.IsSatisfiable(unknown, cancellation) != false)
-                    { Visit(unknown, environment.Fork(), new HashSet<string>(selected, StringComparer.Ordinal), new Queue<string>(pending)); }
+                    { Visit(unknown, environment.Fork(), new HashSet<string>(selected, StringComparer.Ordinal), new Queue<string>(pending), pasteRound); }
                     return;
                 }
                 if (selected.Count == 0 && fragment.Tokens.Count <= 10000)
                 {
-                    if (identifierScans + fragment.Tokens.Count > 10000) { throw Budget("identifierScans", 10001, 10000); }
+                    if (identifierScans + fragment.Tokens.Count > 10000) { throw Budget("identifierScans", identifierScans + fragment.Tokens.Count, 10000); }
                     identifierScans += fragment.Tokens.Count;
                     if (output.Count >= 32) { throw Budget("alternatives", output.Count + 1, 32); }
                     output.Add(new GuardedExpansionAlternative(active, fragment.Tokens, Array.Empty<string>()));
@@ -120,12 +120,29 @@ namespace ShaderLab.Preprocessing
                 var expanded = environment.Expand(fragment.Tokens, cancellation, 10000);
                 if (expanded.Limitations.Count != 0) { throw new GuardedAnalysisException(GuardedAnalysisStatus.Unsupported, string.Join("; ", expanded.Limitations.Take(8))); }
                 // Pasting can introduce a macro name not present in the lexical region or
-                // replacement list. Never silently treat that known binding as unexpanded.
+                // replacement list. Re-expand up to a bounded number of paste rounds while
+                // keeping conditional branching and budgets exact; never silently skip a known macro.
+                Queue<string>? pastedMacros = null;
                 foreach (var token in expanded.Tokens)
                 {
                     Scan();
-                    if (MacroEnvironment.Identifier(token.Text) && !selected.Contains(token.Text) && !unbound.Contains(token.Text) && macros.AtVersion(token.Text, fragment.MacroVersion, cancellation).Count != 0)
+                    if (MacroEnvironment.Identifier(token.Text) && !selected.Contains(token.Text) && !unbound.Contains(token.Text))
+                    {
+                        var bindings = macros.AtVersion(token.Text, fragment.MacroVersion, cancellation);
+                        if (bindings.Count == 0) { unbound.Add(token.Text); }
+                        else
+                        {
+                            pastedMacros ??= new Queue<string>();
+                            pastedMacros.Enqueue(token.Text);
+                        }
+                    }
+                }
+                if (pastedMacros != null)
+                {
+                    if (pasteRound >= 4)
                     { throw new GuardedAnalysisException(GuardedAnalysisStatus.Unsupported, "Conditional paste introduces a macro requiring further local expansion."); }
+                    Visit(active, environment, selected, pastedMacros, pasteRound + 1);
+                    return;
                 }
                 if (output.Count >= 32) { throw Budget("alternatives", output.Count + 1, 32); }
                 output.Add(new GuardedExpansionAlternative(active, expanded.Tokens, selected.Where(environment.IsExplicitlyUndefined).ToList().AsReadOnly()));
@@ -134,7 +151,7 @@ namespace ShaderLab.Preprocessing
             {
                 var pending = new Queue<string>();
                 Enqueue(pending, fragment.Tokens);
-                Visit(fragment.Condition, new MacroEnvironment(), new HashSet<string>(StringComparer.Ordinal), pending);
+                Visit(fragment.Condition, new MacroEnvironment(), new HashSet<string>(StringComparer.Ordinal), pending, 0);
             }
             catch (GuardedAnalysisException error) { status = error.Status; limitations.Add(error.Message); }
             catch (InvalidOperationException error) { limitations.Add(error.Message); }

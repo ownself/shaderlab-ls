@@ -58,12 +58,11 @@ namespace ShaderLab.LanguageServer.Analysis
                         trace.Add(accounting.Add(observation, active, collect ? 1 : 2));
                         if (observation.Name != "pragma") { return; }
                         var words = MacroEnvironment.Tokenize(observation.Argument, observation.Uri, token).Select(t => t.Text).ToArray();
-                        if (words.Length == 0 || words[0] is not ("multi_compile" or "shader_feature" or "multi_compile_local" or "shader_feature_local")) { return; }
+                        if (words.Length == 0 || !ProgramKeywordInventory.IsKeywordVariantPragma(words[0])) { return; }
                         if ((independent || conditionalNoop) && !observation.IncludedFile)
                         { (collect ? baselineInventory : selectedInventory).Add((observation.Span, observation.Instance, words, active)); }
                         if (!active) { return; }
-                        if (observation.WithPragmas) { throw new ArgumentException("Editor keyword metadata from include_with_pragmas is unsupported."); }
-                        if (observation.IncludedFile) { return; }
+                        if (observation.IncludedFile && !observation.WithPragmas) { return; }
                         if (words.Length < 2 || words.Length > 129) { throw new ArgumentException("Unsupported or excessive editor keyword group."); }
 
                         if (collect) { if (++groups > 128) { throw new ArgumentException("Unsupported or excessive editor keyword group."); } groupsFound.Add(words); }
@@ -94,7 +93,8 @@ namespace ShaderLab.LanguageServer.Analysis
                     }
                     var selected = alternatives.Where(n => variant.Overrides.Any(s => s.Name == n && s.State != InitialMacroState.Undefined)).ToArray();
                     if (selected.Length > 1) { throw new ArgumentException("Conflicting selected editor keywords."); }
-                    bool disabled = alternatives.Any(n => n is "_" or "__") || words[0].StartsWith("shader_feature", StringComparison.Ordinal) && alternatives.Length == 1;
+                    bool disabled = alternatives.Any(n => n is "_" or "__")
+                        || (words[0].StartsWith("shader_feature", StringComparison.Ordinal) || words[0].StartsWith("dynamic_branch", StringComparison.Ordinal)) && alternatives.Length == 1;
                     string? choice = selected.FirstOrDefault() ?? (disabled ? null : alternatives.FirstOrDefault(n => !variant.Overrides.Any(s => s.Name == n && s.State == InitialMacroState.Undefined)));
                     if (!disabled && choice == null) { throw new ArgumentException("Editor keyword group has no allowed alternative."); }
                     foreach (string name in alternatives.Where(n => n is not ("_" or "__")))

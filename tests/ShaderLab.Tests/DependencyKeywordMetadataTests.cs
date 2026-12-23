@@ -189,14 +189,70 @@ namespace ShaderLab.Tests
         [Theory]
         [InlineData("include_with_pragmas", true)]
         [InlineData("include", false)]
-        public void IncludeMetadataPolicyIsExplicitAndTransitive(string directive, bool unsupported)
+        public void IncludeMetadataPolicyIsExplicitAndTransitive(string directive, bool importsKeywords)
         {
             File.WriteAllText(Path.Combine(root, "shared.hlsl"), "#include \"nested.hlsl\"\n#define FETCH 1\n");
             File.WriteAllText(Path.Combine(root, "nested.hlsl"), "#pragma multi_compile HEADER_FEATURE\n");
             var entry = Run("#" + directive + " \"shared.hlsl\"\n#pragma multi_compile _ HOST\n");
-            Assert.Equal(unsupported ? GuardedAnalysisStatus.Unsupported : GuardedAnalysisStatus.Accepted, entry.Preprocessing.Status);
-            if (unsupported) { Assert.Contains(entry.Preprocessing.Limitations, s => s.Contains("include_with_pragmas")); }
+            Assert.Equal(GuardedAnalysisStatus.Accepted, entry.Preprocessing.Status);
+            if (importsKeywords) { Assert.Contains(entry.EffectiveInitialMacros!, s => s.Name == "HEADER_FEATURE" && s.State == InitialMacroState.DefinedOne); }
             else { Assert.DoesNotContain(entry.EffectiveInitialMacros!, s => s.Name == "HEADER_FEATURE"); }
+        }
+
+        [Theory]
+        [InlineData("instancing_options renderinglayer")]
+        [InlineData("instancing_options assumeuniformscaling nolightprobe")]
+        [InlineData("rendertarget_format_hint float4")]
+        [InlineData("never_use_dxc")]
+        [InlineData("dynamic_branch_local_fragment _ URP17_BRANCH")]
+        public void Urp17MetadataPragmasAreAccepted(string pragma)
+        {
+            var entry = Run("#pragma " + pragma + "\nfloat value;\n");
+            Assert.Equal(GuardedAnalysisStatus.Accepted, entry.Preprocessing.Status);
+        }
+
+        [Fact]
+        public void WarningDirectiveDoesNotRejectGuardedPreprocessing()
+        {
+            var entry = Run("#warning Deprecated shader path\nfloat value = 1.0;\n");
+            Assert.Equal(GuardedAnalysisStatus.Accepted, entry.Preprocessing.Status);
+        }
+
+        [Fact]
+        public void ConditionalPasteReExpandsIntroducedMacrosWithinBounds()
+        {
+            string source =
+                "#define JOIN(a, b) a##b\n" +
+                "#define SAMPLE_D3D11(t, s, uv) t.Sample(s, uv)\n" +
+                "#define CALL_SAMPLE(api, t, s, uv) JOIN(SAMPLE_, api)(t, s, uv)\n" +
+                "float4 test(Texture2D tex, SamplerState samp, float2 uv) { return CALL_SAMPLE(D3D11, tex, samp, uv); }\n";
+            var entry = Run(source);
+            Assert.Equal(GuardedAnalysisStatus.Accepted, entry.Preprocessing.Status);
+            var expanded = GuardedExpansion.Expand(entry.Preprocessing.Output.Fragments.Single(), entry.Preprocessing.Macros, entry.Preprocessing.Conditions);
+            Assert.Equal(GuardedAnalysisStatus.Accepted, expanded.Status);
+            string joined = string.Join("", expanded.Alternatives.Single().Tokens.Select(t => t.Text));
+            Assert.Contains("tex.Sample(samp,uv)", joined);
+
+            // Exceeding the 4-round paste bound (using distinct paste macros to avoid hide-set suppression)
+            // still fails closed as Unsupported.
+            string deep =
+                "#define P1(a, b) a##b\n" +
+                "#define P2(a, b) a##b\n" +
+                "#define P3(a, b) a##b\n" +
+                "#define P4(a, b) a##b\n" +
+                "#define P5(a, b) a##b\n" +
+                "#define A1 P1(A, 2)\n" +
+                "#define A2 P2(A, 3)\n" +
+                "#define A3 P3(A, 4)\n" +
+                "#define A4 P4(A, 5)\n" +
+                "#define A5 P5(A, 6)\n" +
+                "#define A6 42\n" +
+                "int x = A1;\n";
+            var deepEntry = Run(deep);
+            Assert.Equal(GuardedAnalysisStatus.Accepted, deepEntry.Preprocessing.Status);
+            var deepExpanded = GuardedExpansion.Expand(deepEntry.Preprocessing.Output.Fragments.Single(), deepEntry.Preprocessing.Macros, deepEntry.Preprocessing.Conditions);
+            Assert.Equal(GuardedAnalysisStatus.Unsupported, deepExpanded.Status);
+            Assert.Contains(deepExpanded.Limitations, s => s.Contains("Conditional paste introduces a macro"));
         }
         [Theory]
         [InlineData("fragmentoption ARB_precision_hint_nicest", true)]

@@ -90,13 +90,28 @@ namespace ShaderLab.Preprocessing
             var words = MacroEnvironment.Tokenize(argument, "pragma-metadata", cancellation);
             return words.Count == 2 && words[0].Text == "fragmentoption" && words[1].Text == "ARB_precision_hint_nicest";
         }
+        private static bool IsNonProceduralInstancingOptions(string argument)
+        {
+            string[] parts = argument.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2 || parts[0] != "instancing_options") { return false; }
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string opt = parts[i];
+                if (opt is "renderinglayer" or "assumeuniformscaling" or "nolightprobe" or "nolightmap" or "nolodfade") { continue; }
+                if (opt.StartsWith("maxcount:", StringComparison.Ordinal) || opt.StartsWith("forcemaxcount:", StringComparison.Ordinal)) { continue; }
+                return false;
+            }
+            return true;
+        }
         private static bool IsShaderMetadataPragma(string argument)
         {
             string name = argument.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+            if (name == "instancing_options") { return IsNonProceduralInstancingOptions(argument); }
             if (name == "target" || name == "vertex" || name == "fragment" || name == "geometry" || name == "hull" || name == "domain" ||
                 name == "kernel" || name == "surface" || name == "raytracing" ||
                 name == "prefer_hlslcc" || name == "exclude_renderers" || name == "only_renderers" || name == "enable_d3d11_debug_symbols" ||
-                name == "editor_sync_compilation" || name == "enable_cbuffer" || name == "use_dxc" || name == "disable_fastmath" ||
+                name == "editor_sync_compilation" || name == "enable_cbuffer" || name == "use_dxc" || name == "never_use_dxc" || name == "no_dxc" ||
+                name == "disable_fastmath" || name == "rendertarget_format_hint" ||
                 name == "skip_variants" || name == "hardware_tier_variants" || name == "metal_use_pointsize" || name == "glsl" || name == "glsl_es2" ||
                 name == "multi_compile_fog" || name == "multi_compile_instancing" ||
                 name == "multi_compile_shadowcaster" || name == "multi_compile_fwdbase" || name == "multi_compile_fwdbasealpha" ||
@@ -356,6 +371,8 @@ namespace ShaderLab.Preprocessing
                         Fail(ConditionalFailureKind.CompilerError, uri, directive.Token.Span, instance, active, argument);
                         active = Clean(active);
                     }
+                    else if (!ReferenceEquals(active, conditions.False) && name == "warning")
+                    { /* Compiler warning message does not alter macro bindings or token stream. */ }
                     else if (!ReferenceEquals(active, conditions.False) && name == "pragma" && argument == "once")
                     { once[uri] = once.TryGetValue(uri, out var old) ? conditions.Or(old, active) : active; }
                     else if (!ReferenceEquals(active, conditions.False) && name == "pragma" && (IsShaderMetadataPragma(argument) || IsFragmentPrecisionPragma(argument, cancellation)))

@@ -91,7 +91,12 @@ namespace ShaderLab.Workspaces
                     return macIncludes;
                 }
             }
-            return Path.Combine(dir, "Data", "CGIncludes");
+            string legacyIncludes = Path.Combine(dir, "Data", "CGIncludes");
+            if (Directory.Exists(legacyIncludes)) { return legacyIncludes; }
+            // Unity 6+ moved built-in CGIncludes under Editor/Data/Resources/CGIncludes.
+            string unity6Includes = Path.Combine(dir, "Data", "Resources", "CGIncludes");
+            if (Directory.Exists(unity6Includes)) { return unity6Includes; }
+            return legacyIncludes;
         }
 
         public static IReadOnlyList<string> DefaultHubEditorRoots()

@@ -164,6 +164,83 @@ namespace ShaderLab.Tests
             Assert.Null(disabledAuto.EditorPath);
             Assert.Equal("none", disabledAuto.MatchQuality);
         }
+
+        [Fact]
+        public void Unity6ResourcesCgIncludesLayoutIsResolvedAndVerified()
+        {
+            File.WriteAllText(Path.Combine(root, "ProjectSettings", "ProjectVersion.txt"),
+                "m_EditorVersion: 6000.6.7f1\nm_EditorVersionWithRevision: 6000.6.7f1 (b22767f04f04)\n");
+
+            string versionDir = Path.Combine(root, "Unity6Editors", "6000.6.7f1");
+            string editorDir = Path.Combine(versionDir, "Editor");
+            string resourcesIncludes = Path.Combine(editorDir, "Data", "Resources", "CGIncludes");
+            Directory.CreateDirectory(resourcesIncludes);
+            string binary = Path.Combine(editorDir, "Unity");
+            File.WriteAllText(binary, "unity6-fixture");
+            File.WriteAllText(Path.Combine(editorDir, "Data", "Version.txt"), "m_EditorVersion: 6000.6.7f1 (b22767f04f04)\n");
+            File.WriteAllText(Path.Combine(resourcesIncludes, "UnityCG.cginc"), "float4 UnityObjectToClipPos(float3 p) { return float4(p, 1); }\n");
+
+            Assert.Equal(WorkspaceFileProvider.Normalize(resourcesIncludes), WorkspaceFileProvider.Normalize(UnityEnvironment.ResolveIncludeDirectory(binary)));
+
+            var discovered = UnityEnvironment.DiscoverBest(root, new[] { versionDir }, allowCompatible: false, enableAutoDiscovery: false);
+            Assert.Equal("6000.6.7f1", discovered.Version);
+            Assert.Equal("exact", discovered.MatchQuality);
+            Assert.Equal(WorkspaceFileProvider.Normalize(binary), discovered.EditorPath);
+            Assert.Equal(WorkspaceFileProvider.Normalize(resourcesIncludes), discovered.UnityIncludeDirectory);
+            Assert.Empty(discovered.Reasons);
+        }
+
+        [Fact]
+        public void Unity6BuiltinPackagesResolveFromHashPackageCacheAndEditorBuiltInFallback()
+        {
+            File.WriteAllText(Path.Combine(root, "Packages", "manifest.json"),
+                "{\"dependencies\":{\"com.unity.render-pipelines.universal\":\"17.6.0\"}}");
+            File.WriteAllText(Path.Combine(root, "Packages", "packages-lock.json"),
+                "{\"dependencies\":{" +
+                "\"com.unity.render-pipelines.universal\":{\"version\":\"17.6.0\",\"depth\":0,\"source\":\"builtin\"}," +
+                "\"com.unity.render-pipelines.core\":{\"version\":\"17.6.0\",\"depth\":1,\"source\":\"builtin\"}" +
+                "}}");
+
+            // 1. Unity 6 hash-suffixed PackageCache directory for builtin URP
+            string urpCacheDir = Path.Combine(root, "Library", "PackageCache", "com.unity.render-pipelines.universal@ffe395a3a1d1");
+            Directory.CreateDirectory(Path.Combine(urpCacheDir, "ShaderLibrary"));
+            File.WriteAllText(Path.Combine(urpCacheDir, "package.json"),
+                "{\"name\":\"com.unity.render-pipelines.universal\",\"version\":\"17.6.0\"}");
+            string urpCoreHlsl = Path.Combine(urpCacheDir, "ShaderLibrary", "Core.hlsl");
+            File.WriteAllText(urpCoreHlsl, "#define URP_17_6 1\n");
+
+            // 2. Builtin Core package absent from PackageCache, resolved via Editor's Data/Resources/PackageManager/BuiltInPackages fallback
+            string editorResourcesDir = Path.Combine(root, "Unity6Editor", "Editor", "Data", "Resources");
+            string cgIncludes = Path.Combine(editorResourcesDir, "CGIncludes");
+            Directory.CreateDirectory(cgIncludes);
+            string builtInCoreDir = Path.Combine(editorResourcesDir, "PackageManager", "BuiltInPackages", "com.unity.render-pipelines.core");
+            Directory.CreateDirectory(Path.Combine(builtInCoreDir, "ShaderLibrary"));
+            File.WriteAllText(Path.Combine(builtInCoreDir, "package.json"),
+                "{\"name\":\"com.unity.render-pipelines.core\",\"version\":\"17.6.0\"}");
+            string coreColorHlsl = Path.Combine(builtInCoreDir, "ShaderLibrary", "Color.hlsl");
+            File.WriteAllText(coreColorHlsl, "float3 SRGBToLinear(float3 c) { return c; }\n");
+
+            string hostShader = Path.Combine(root, "Assets", "Test.shader");
+            File.WriteAllText(hostShader, "Shader \"T\" {}");
+
+            var provider = new WorkspaceFileProvider(new DocumentStore());
+            var resolver = new IncludeResolver(provider);
+            var config = new IncludeConfiguration(root, unityIncludeDirectory: cgIncludes);
+
+            var urpRes = resolver.Resolve(hostShader, "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl", angled: false, config);
+            Assert.NotNull(urpRes.File);
+            Assert.Equal(WorkspaceFileProvider.Normalize(urpCoreHlsl), urpRes.File!.Path);
+
+            var coreRes = resolver.Resolve(hostShader, "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl", angled: false, config);
+            Assert.NotNull(coreRes.File);
+            Assert.Equal(WorkspaceFileProvider.Normalize(coreColorHlsl), coreRes.File!.Path);
+
+            // Version mismatch in BuiltInPackages must still be rejected strictly
+            File.WriteAllText(Path.Combine(builtInCoreDir, "package.json"),
+                "{\"name\":\"com.unity.render-pipelines.core\",\"version\":\"14.0.0\"}");
+            var mismatchRes = resolver.Resolve(hostShader, "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl", angled: false, config);
+            Assert.Null(mismatchRes.File);
+        }
     }
 
     public sealed partial class LspServerTests
