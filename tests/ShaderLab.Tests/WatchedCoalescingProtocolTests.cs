@@ -151,8 +151,9 @@ namespace ShaderLab.Tests
             {
                 Assert.Equal(JsonRpcConnection.MaximumCoalescedWatchFrames, p.GetProperty("changes").GetArrayLength());
                 watching.SetResult();
-                using var registration = token.Register(() => cancelled.TrySetResult());
-                await Task.Delay(Timeout.Infinite, token);
+                // Not a token callback: leaving the handler could unregister it before it runs.
+                try { await Task.Delay(Timeout.Infinite, token); }
+                finally { if (token.IsCancellationRequested) { cancelled.TrySetResult(); } }
                 return default;
             });
             Task run = connection.RunAsync(timeout.Token);
