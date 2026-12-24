@@ -140,4 +140,16 @@ async function update(directory) {
   return { version: release.version, changed: true };
 }
 
-module.exports = { assetName, findOnPath, installed, prune, serverPath, update };
+/**
+ * Whether an extension of `extensionVersion` should trigger a background server update when
+ * running the extension-managed download `installedVersion`.
+ */
+function needsAutoUpdate(extensionVersion, installedVersion, lastCheckedExtensionVersion) {
+  if (!VERSION.test(extensionVersion || "")) { return false; }
+  if (installedVersion && VERSION.test(installedVersion) && compareVersions(installedVersion, extensionVersion) < 0) {
+    return true;
+  }
+  return Boolean(lastCheckedExtensionVersion && lastCheckedExtensionVersion !== extensionVersion);
+}
+
+module.exports = { assetName, compareVersions, findOnPath, installed, needsAutoUpdate, prune, serverPath, update };

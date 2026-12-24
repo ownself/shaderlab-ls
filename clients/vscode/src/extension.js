@@ -157,12 +157,12 @@ async function stopClient() {
   if (stopping) { await stopping.stop().catch(() => {}); }
 }
 
-/** Installs the latest server and restarts it. In the background, only a completed update is reported. */
+/** Installs the latest server and restarts it. In the background, only a completed update is reported. Returns true if the check succeeded. */
 async function updateServer(context, background = false) {
   const current = resolveServer(context);
   if (current && current.source !== DOWNLOADED) {
     if (!background) { vscode.window.showInformationMessage(`ShaderLab LS: the server comes from ${current.source}; update it there.`); }
-    return;
+    return false;
   }
   let result;
   try {
@@ -171,16 +171,41 @@ async function updateServer(context, background = false) {
       : await download(context, "ShaderLab LS: checking for a server update...");
   } catch (err) {
     if (!background) { offerInstall(context, `ShaderLab LS could not update the language server: ${err.message}`, "Retry"); }
-    return;
+    return false;
   }
   if (result.changed || !client) {
     await stopClient();
-    if (!await startClient(context)) { return; }
+    if (!await startClient(context)) { return false; }
   }
   await server.prune(serverDirectory(context));
   if (result.changed || !background) {
     vscode.window.showInformationMessage(`ShaderLab LS: server ${result.version} ${result.changed ? "installed" : "is up to date"}.`);
   }
+  return true;
+}
+
+/**
+ * Keeps the extension-managed server aligned with extension upgrades. Only records the checked
+ * extension version once a managed server is actually in use and up to date, so a temporary
+ * shaderlab.serverPath override or offline launch does not permanently suppress the upgrade.
+ */
+function scheduleAutoUpdate(context) {
+  const current = resolveServer(context);
+  if (!current || current.source !== DOWNLOADED) { return; }
+  const version = context.extension.packageJSON.version;
+  const installed = server.installed(serverDirectory(context));
+  const previous = context.globalState.get("extensionVersion");
+  if (!vscode.workspace.getConfiguration("shaderlab").get("autoInstallServer", true)) { return; }
+  if (!server.needsAutoUpdate(version, installed && installed.version, previous)) {
+    if (previous !== version) { context.globalState.update("extensionVersion", version); }
+    return;
+  }
+  // Not awaited: the currently installed server stays usable while the newer one downloads.
+  enqueue(async () => {
+    if (await updateServer(context, true)) {
+      await context.globalState.update("extensionVersion", version);
+    }
+  });
 }
 
 // Starting, restarting and updating replace the client, so they run one after another.
@@ -266,20 +291,14 @@ async function activate(context) {
       await stopClient();
       if (await startClient(context)) {
         vscode.window.showInformationMessage("ShaderLab LS restarted.");
+        scheduleAutoUpdate(context);
       }
     })),
     vscode.commands.registerCommand("shaderlabLs.updateServer", () => enqueue(() => updateServer(context))),
   );
 
   await enqueue(() => startClient(context));
-
-  // Updating the extension also updates the server. Not awaited: the installed server is usable meanwhile.
-  const version = context.extension.packageJSON.version;
-  const previous = context.globalState.get("extensionVersion");
-  if (previous !== version) {
-    await context.globalState.update("extensionVersion", version);
-    if (previous) { enqueue(() => updateServer(context, true)); }
-  }
+  scheduleAutoUpdate(context);
 }
 
 async function deactivate() {

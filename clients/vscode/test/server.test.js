@@ -105,3 +105,19 @@ test("selects the asset for each platform", () => {
   assert.strictEqual(server.assetName("linux", "x64"), "shaderlab-ls-linux-x64");
   assert.strictEqual(server.assetName("linux", "arm64"), undefined);
 });
+
+test("decides when to auto-update the managed server", () => {
+  // Fresh install matching the extension does not trigger a redundant check.
+  assert.strictEqual(server.needsAutoUpdate("0.1.5", "0.1.5", undefined), false);
+  // Extension upgraded while a downloaded server is older always triggers an update, even if state already recorded 0.1.5.
+  assert.strictEqual(server.needsAutoUpdate("0.1.5", "0.1.4", "0.1.4"), true);
+  assert.strictEqual(server.needsAutoUpdate("0.1.5", "0.1.3", "0.1.5"), true);
+  assert.strictEqual(server.needsAutoUpdate("0.1.5", "0.1.3", undefined), true);
+  // Extension upgraded past the last checked version triggers an update even if versions were equal.
+  assert.strictEqual(server.needsAutoUpdate("0.1.5", "0.1.5", "0.1.4"), true);
+  // Already checked and server is at or ahead of the extension: no update needed.
+  assert.strictEqual(server.needsAutoUpdate("0.1.5", "0.1.5", "0.1.5"), false);
+  assert.strictEqual(server.needsAutoUpdate("0.1.5", "0.1.6", "0.1.5"), false);
+  // Prerelease / invalid extension version string does not trigger.
+  assert.strictEqual(server.needsAutoUpdate("0.1.5-beta.1", "0.1.4", "0.1.4"), false);
+});
