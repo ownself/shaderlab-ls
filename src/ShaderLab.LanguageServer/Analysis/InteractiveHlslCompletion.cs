@@ -27,17 +27,22 @@ namespace ShaderLab.LanguageServer.Analysis
         {
             "float", "float2", "float3", "float4", "float2x2", "float3x3", "float4x4", "float3x4", "float4x3",
             "half", "half2", "half3", "half4", "half2x2", "half3x3", "half4x4", "half3x4", "half4x3",
+            "real", "real2", "real3", "real4", "real2x2", "real3x3", "real4x4", "real3x4", "real4x3",
+            "fixed", "fixed2", "fixed3", "fixed4",
             "int", "int2", "int3", "int4", "uint", "uint2", "uint3", "uint4",
             "bool", "bool2", "bool3", "bool4", "double", "void",
             "struct", "cbuffer", "tbuffer", "static", "const", "uniform", "inline", "in", "out", "inout",
             "groupshared", "nointerpolation", "precise", "centroid", "linear", "noperspective",
             "return", "if", "else", "for", "while", "do", "switch", "case", "default", "break", "continue", "discard",
             "true", "false",
-            "Texture2D", "Texture2DArray", "Texture3D", "TextureCube", "TextureCubeArray", "Texture2DMS",
-            "RWTexture2D", "RWTexture3D", "RWTexture2DArray",
+            "Texture1D", "Texture1DArray", "Texture2D", "Texture2DArray", "Texture3D", "TextureCube", "TextureCubeArray", "Texture2DMS", "Texture2DMSArray",
+            "RWTexture1D", "RWTexture1DArray", "RWTexture2D", "RWTexture2DArray", "RWTexture3D",
+            "FeedbackTexture2D", "FeedbackTexture2DArray", "SubpassInput", "SubpassInputMS",
             "SamplerState", "SamplerComparisonState", "sampler2D", "sampler3D", "samplerCUBE",
             "StructuredBuffer", "RWStructuredBuffer", "ByteAddressBuffer", "RWByteAddressBuffer",
-            "Buffer", "RWBuffer", "AppendStructuredBuffer", "ConsumeStructuredBuffer"
+            "Buffer", "RWBuffer", "AppendStructuredBuffer", "ConsumeStructuredBuffer",
+            "PointStream", "LineStream", "TriangleStream",
+            "RayDesc", "RayQuery", "RaytracingAccelerationStructure", "BuiltInTriangleIntersectionAttributes"
         };
 
         private static readonly HashSet<string> TypeModifiers = new(StringComparer.Ordinal)
@@ -341,6 +346,9 @@ namespace ShaderLab.LanguageServer.Analysis
             return false;
         }
 
+        private enum ChainStepKind { Ident, Call, Index }
+        private readonly record struct ChainStep(ChainStepKind Kind, string Name);
+
         internal static bool IsAfterMemberOperator(HlslParseResult parse, int offset, out string prefix, out HlslToken? receiverToken, out bool isSimpleDot)
         {
             prefix = "";
@@ -371,6 +379,82 @@ namespace ShaderLab.LanguageServer.Analysis
             return true;
         }
 
+        private static bool TryExtractMemberChain(HlslParseResult parse, int offset, out string prefix, out List<ChainStep> chain)
+        {
+            prefix = "";
+            chain = new List<ChainStep>();
+            var tokens = parse.Lex.Tokens;
+            HlslToken? prefixToken = tokens.LastOrDefault(t => (t.Kind == HlslTokenKind.Identifier || t.Kind == HlslTokenKind.Keyword) && t.Span.Start < offset && offset <= t.Span.End);
+            prefix = prefixToken == null ? "" : prefixToken.Text.Substring(0, offset - prefixToken.Span.Start);
+            int before = prefixToken?.Span.Start ?? offset;
+            int dotIndex = -1;
+            for (int i = tokens.Count - 1; i >= 0; i--)
+            {
+                if (tokens[i].Kind == HlslTokenKind.EndOfFile) { continue; }
+                if (tokens[i].Span.End <= before) { dotIndex = i; break; }
+            }
+            if (dotIndex < 1 || tokens[dotIndex].Text != ".") { return false; }
+
+            int idx = dotIndex - 1;
+            while (idx >= 0 && chain.Count < 8)
+            {
+                string tok = tokens[idx].Text;
+                if (tok == "]")
+                {
+                    int depth = 1;
+                    idx--;
+                    while (idx >= 0 && depth > 0)
+                    {
+                        if (tokens[idx].Text == "]") { depth++; }
+                        else if (tokens[idx].Text == "[") { depth--; }
+                        idx--;
+                    }
+                    if (depth != 0) { return false; }
+                    chain.Add(new ChainStep(ChainStepKind.Index, ""));
+                    continue;
+                }
+                if (tok == ")")
+                {
+                    int depth = 1;
+                    idx--;
+                    while (idx >= 0 && depth > 0)
+                    {
+                        if (tokens[idx].Text == ")") { depth++; }
+                        else if (tokens[idx].Text == "(") { depth--; }
+                        idx--;
+                    }
+                    if (depth != 0 || idx < 0) { return false; }
+                    if (tokens[idx].Kind != HlslTokenKind.Identifier && tokens[idx].Kind != HlslTokenKind.Keyword) { return false; }
+                    chain.Add(new ChainStep(ChainStepKind.Call, tokens[idx].Text));
+                    idx--;
+                    if (idx >= 0 && tokens[idx].Text == ".")
+                    {
+                        idx--;
+                        continue;
+                    }
+                    if (idx >= 0 && tokens[idx].Text is "->" or "::") { return false; }
+                    break;
+                }
+                if (tokens[idx].Kind == HlslTokenKind.Identifier)
+                {
+                    chain.Add(new ChainStep(ChainStepKind.Ident, tokens[idx].Text));
+                    idx--;
+                    if (idx >= 0 && tokens[idx].Text == ".")
+                    {
+                        idx--;
+                        continue;
+                    }
+                    if (idx >= 0 && tokens[idx].Text is "->" or "::") { return false; }
+                    break;
+                }
+                return false;
+            }
+
+            if (chain.Count == 0) { return false; }
+            chain.Reverse();
+            return chain[0].Kind is ChainStepKind.Ident or ChainStepKind.Call;
+        }
+
         internal static Result? CompleteMembers(
             DocumentAnalysis analysis,
             int offset,
@@ -381,13 +465,134 @@ namespace ShaderLab.LanguageServer.Analysis
         {
             var parse = ParseAt(analysis, offset);
             if (parse == null || IsSuppressed(parse, offset)) { return null; }
-            if (!IsAfterMemberOperator(parse, offset, out string prefix, out HlslToken? receiverToken, out bool isSimpleDot) || !isSimpleDot || receiverToken == null)
+            if (!TryExtractMemberChain(parse, offset, out string prefix, out var chain))
             {
                 return null;
             }
 
-            string receiverName = receiverToken.Text;
-            string? typeName = ResolveReceiverType(analysis, parse, offset, receiverName, cancellation);
+            var localSummaries = LocalSummaries(analysis, parse, cancellation);
+            List<FileSummary>? includedSummaries = null;
+            DependencySnapshot? reads = null;
+
+            List<FileSummary> GetIncludedSummaries()
+            {
+                if (includedSummaries != null) { return includedSummaries; }
+                includedSummaries = new List<FileSummary>();
+                if (configuration != null)
+                {
+                    reads = new DependencySnapshot(files, captureReadFailures: false);
+                    foreach (var inc in WalkIncludedSummaries(analysis, parse, documents, files, configuration, reads, cancellation))
+                    {
+                        includedSummaries.Add(inc);
+                    }
+                    if (reads.Paths.Count == 0) { reads = null; }
+                }
+                return includedSummaries;
+            }
+
+            string? LookupStructFieldType(string structTypeName, string fieldName)
+            {
+                string bareStruct = BuiltinMemberCompletion.StripGenericArgs(structTypeName);
+                foreach (var s in localSummaries)
+                {
+                    if (s.Structs.TryGetValue(bareStruct, out var list))
+                    {
+                        foreach (var (name, type) in list)
+                        {
+                            if (name == fieldName) { return ExtractFullTypeName(type); }
+                        }
+                    }
+                }
+                foreach (var s in GetIncludedSummaries())
+                {
+                    if (s.Structs.TryGetValue(bareStruct, out var list))
+                    {
+                        foreach (var (name, type) in list)
+                        {
+                            if (name == fieldName) { return ExtractFullTypeName(type); }
+                        }
+                    }
+                }
+                return null;
+            }
+
+            string? LookupFunctionReturnType(string funcName)
+            {
+                // Vector/matrix constructors like float3(...), half4x4(...), real3(...)
+                if (BuiltinMemberCompletion.IsBuiltinNumericType(funcName)) { return funcName; }
+                foreach (var s in localSummaries)
+                {
+                    foreach (var (name, sig) in s.Functions)
+                    {
+                        if (name == funcName) { return ExtractReturnTypeFromSignature(sig, funcName); }
+                    }
+                }
+                foreach (var s in GetIncludedSummaries())
+                {
+                    foreach (var (name, sig) in s.Functions)
+                    {
+                        if (name == funcName) { return ExtractReturnTypeFromSignature(sig, funcName); }
+                    }
+                }
+                return null;
+            }
+
+            string? currentType = null;
+            if (chain[0].Kind == ChainStepKind.Ident)
+            {
+                currentType = ResolveReceiverType(analysis, parse, offset, chain[0].Name, cancellation);
+                if (string.IsNullOrEmpty(currentType))
+                {
+                    foreach (var s in GetIncludedSummaries())
+                    {
+                        foreach (var (name, typeText) in s.Globals)
+                        {
+                            if (name == chain[0].Name) { currentType = ExtractFullTypeName(typeText); break; }
+                        }
+                        if (!string.IsNullOrEmpty(currentType)) { break; }
+                    }
+                }
+            }
+            else if (chain[0].Kind == ChainStepKind.Call)
+            {
+                currentType = LookupFunctionReturnType(chain[0].Name);
+            }
+
+            for (int stepIdx = 1; stepIdx < chain.Count && !string.IsNullOrEmpty(currentType); stepIdx++)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                var step = chain[stepIdx];
+                if (step.Kind == ChainStepKind.Index)
+                {
+                    currentType = BuiltinMemberCompletion.TryProjectIndexType(currentType, out string elemType) ? elemType : null;
+                }
+                else if (step.Kind == ChainStepKind.Ident)
+                {
+                    if (BuiltinMemberCompletion.TryProjectMemberType(currentType, step.Name, out string projected))
+                    {
+                        currentType = projected;
+                    }
+                    else
+                    {
+                        currentType = LookupStructFieldType(currentType, step.Name);
+                    }
+                }
+                else
+                {
+                    // Method call on a receiver (e.g. tex.Load(...), query.WorldRayOrigin())
+                    currentType = null;
+                }
+            }
+
+            if (string.IsNullOrEmpty(currentType)) { return null; }
+
+            var builtin = BuiltinMemberCompletion.TryComplete(currentType, prefix);
+            if (builtin != null)
+            {
+                return new Result(builtin, reads);
+            }
+
+            string typeName = BuiltinMemberCompletion.StripGenericArgs(currentType);
             if (string.IsNullOrEmpty(typeName) || IsNonStructType(typeName)) { return null; }
 
             var fields = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -403,22 +608,19 @@ namespace ShaderLab.LanguageServer.Analysis
             }
 
             // 1. Current document (entry + any HLSLINCLUDE/CGINCLUDE blocks in .shader).
-            foreach (var localSummary in LocalSummaries(analysis, parse, cancellation))
+            foreach (var localSummary in localSummaries)
             {
                 CollectFromSummary(localSummary);
             }
 
             // 2. Transitive #include closure if not yet found (or to merge fields across includes).
-            DependencySnapshot? reads = null;
             if (fields.Count == 0 && configuration != null)
             {
-                reads = new DependencySnapshot(files, captureReadFailures: false);
-                foreach (var incSummary in WalkIncludedSummaries(analysis, parse, documents, files, configuration, reads, cancellation))
+                foreach (var incSummary in GetIncludedSummaries())
                 {
                     CollectFromSummary(incSummary);
                     if (fields.Count > 0) { break; }
                 }
-                if (reads.Paths.Count == 0) { reads = null; }
             }
 
             if (fields.Count == 0) { return null; }
@@ -937,6 +1139,7 @@ namespace ShaderLab.LanguageServer.Analysis
                             node.Elements[1] is HlslToken id && !id.IsMissing && id.Kind == HlslTokenKind.Identifier)
                         {
                             string typeStr = CompactWhitespace(text.Substring(typeNode.Span.Start, typeNode.Span.Length));
+                            if (HasArrayDeclarator(node)) { typeStr += "[]"; }
                             globals.Add((id.Text, typeStr));
                         }
                     }
@@ -948,6 +1151,7 @@ namespace ShaderLab.LanguageServer.Analysis
             }
 
             VisitTopLevel(parse.Root);
+            CollectUnityMacroGlobals(parse.Lex.Tokens, globals, cancellation);
             return new FileSummary
             {
                 Text = text,
@@ -972,7 +1176,7 @@ namespace ShaderLab.LanguageServer.Analysis
             string? found = null;
             foreach (var (name, typeText) in CollectEnclosingLocals(parse, offset, cancellation))
             {
-                if (name == receiverName) { found = ExtractCoreTypeName(typeText); }
+                if (name == receiverName) { found = ExtractFullTypeName(typeText); }
             }
             if (!string.IsNullOrEmpty(found)) { return found; }
 
@@ -981,10 +1185,71 @@ namespace ShaderLab.LanguageServer.Analysis
             {
                 foreach (var (name, typeText) in summary.Globals)
                 {
-                    if (name == receiverName) { return ExtractCoreTypeName(typeText); }
+                    if (name == receiverName) { return ExtractFullTypeName(typeText); }
                 }
             }
             return null;
+        }
+
+        private static bool HasArrayDeclarator(HlslNode declaration)
+        {
+            foreach (var el in declaration.Elements)
+            {
+                if (el is HlslToken t && t.Text == "[") { return true; }
+                if (el is HlslNode n && n.Kind == HlslNodeKind.Annotation && n.Elements.Count > 0 &&
+                    n.Elements[0] is HlslToken first && first.Text == "[") { return true; }
+            }
+            return false;
+        }
+
+        private static void CollectUnityMacroGlobals(IReadOnlyList<HlslToken> tokens, List<(string Name, string Type)> globals, CancellationToken cancellation)
+        {
+            for (int i = 0; i + 3 < tokens.Count; i++)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (tokens[i].Kind != HlslTokenKind.Identifier || tokens[i + 1].Text != "(") { continue; }
+                string macro = tokens[i].Text;
+                string? singleArgType = macro switch
+                {
+                    "TEXTURE2D" or "TEXTURE2D_X" or "TEXTURE2D_FLOAT" or "TEXTURE2D_HALF" or "TEXTURE2D_SHADOW"
+                        or "TEXTURE2D_X_FLOAT" or "TEXTURE2D_X_HALF" or "TEXTURE2D_X_UINT" or "TEXTURE2D_X_INT" => "Texture2D",
+                    "TEXTURE2D_ARRAY" or "TEXTURE2D_ARRAY_SHADOW" => "Texture2DArray",
+                    "TEXTURE3D" => "Texture3D",
+                    "TEXTURECUBE" or "TEXTURECUBE_SHADOW" => "TextureCube",
+                    "TEXTURECUBE_ARRAY" => "TextureCubeArray",
+                    "SAMPLER" => "SamplerState",
+                    "SAMPLER_CMP" => "SamplerComparisonState",
+                    _ => null
+                };
+                if (singleArgType != null &&
+                    tokens[i + 2].Kind == HlslTokenKind.Identifier &&
+                    tokens[i + 3].Text == ")")
+                {
+                    globals.Add((tokens[i + 2].Text, singleArgType));
+                    i += 3;
+                    continue;
+                }
+
+                // Two-argument macros: TEXTURE2D_MS(type, name), RW_TEXTURE2D(type, name), etc.
+                string? twoArgPrefix = macro switch
+                {
+                    "TEXTURE2D_MS" or "TEXTURE2D_X_MS" => "Texture2DMS",
+                    "TEXTURE2D_ARRAY_MS" => "Texture2DMSArray",
+                    "RW_TEXTURE2D" or "RW_TEXTURE2D_X" => "RWTexture2D",
+                    "RW_TEXTURE2D_ARRAY" => "RWTexture2DArray",
+                    "RW_TEXTURE3D" => "RWTexture3D",
+                    _ => null
+                };
+                if (twoArgPrefix != null && i + 5 < tokens.Count &&
+                    (tokens[i + 2].Kind == HlslTokenKind.Identifier || tokens[i + 2].Kind == HlslTokenKind.Keyword) &&
+                    tokens[i + 3].Text == "," &&
+                    tokens[i + 4].Kind == HlslTokenKind.Identifier &&
+                    tokens[i + 5].Text == ")")
+                {
+                    globals.Add((tokens[i + 4].Text, $"{twoArgPrefix}<{tokens[i + 2].Text}>"));
+                    i += 5;
+                }
+            }
         }
 
         private static List<(string Name, string Type)> CollectEnclosingLocals(HlslParseResult parse, int offset, CancellationToken cancellation)
@@ -1009,6 +1274,7 @@ namespace ShaderLab.LanguageServer.Analysis
                             id.Span.End <= offset)
                         {
                             string typeStr = CompactWhitespace(text.Substring(typeNode.Span.Start, typeNode.Span.Length));
+                            if (HasArrayDeclarator(node)) { typeStr += "[]"; }
                             results.Add((id.Text, typeStr));
                         }
                     }
@@ -1047,7 +1313,8 @@ namespace ShaderLab.LanguageServer.Analysis
                     bool validFollow = i + 2 < tokens.Count && tokens[i + 2].Text is ";" or "=" or "," or ")" or "[" or ":";
                     if (validLead && validFollow && seen.Add(next.Text))
                     {
-                        results.Add((next.Text, cur.Text));
+                        string localType = tokens[i + 2].Text == "[" ? cur.Text + "[]" : cur.Text;
+                        results.Add((next.Text, localType));
                     }
                 }
             }
@@ -1066,6 +1333,34 @@ namespace ShaderLab.LanguageServer.Analysis
                 }
             }
             return null;
+        }
+
+        private static string? ExtractFullTypeName(string typeText)
+        {
+            if (string.IsNullOrWhiteSpace(typeText)) { return null; }
+            string trimmed = typeText.Trim();
+            // Strip leading type modifiers (const, static, in, out, row_major, etc.) while preserving generic arguments <...> and [].
+            while (true)
+            {
+                int sp = trimmed.IndexOf(' ');
+                if (sp <= 0) { break; }
+                string first = trimmed.Substring(0, sp);
+                if (TypeModifiers.Contains(first))
+                {
+                    trimmed = trimmed.Substring(sp + 1).TrimStart();
+                    continue;
+                }
+                break;
+            }
+            return trimmed.Length > 0 ? trimmed : null;
+        }
+
+        private static string? ExtractReturnTypeFromSignature(string signature, string funcName)
+        {
+            int idx = signature.IndexOf(funcName + "(", StringComparison.Ordinal);
+            if (idx <= 0) { idx = signature.IndexOf(" " + funcName, StringComparison.Ordinal); }
+            if (idx <= 0) { return null; }
+            return ExtractFullTypeName(signature.Substring(0, idx));
         }
 
         private static string? ExtractCoreTypeName(string typeText)

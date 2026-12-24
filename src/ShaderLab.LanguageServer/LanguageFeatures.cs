@@ -331,7 +331,7 @@ namespace ShaderLab.LanguageServer
                     : new CompletionList { Items = CompletionProvider.Build(analysis, offset) };
             }
             catch (GuardedQueryBudgetException error) { WriteLog(error.Message); list = new CompletionList(); }
-            if (allowIncludes && !list.Items.Any(item => item.Kind == 5))
+            if (allowIncludes && !list.Items.Any(item => item.Kind is 2 or 5))
             {
                 var physical = PhysicalMemberCompletion.Query(analysis, offset, files, configuration!, token);
                 if (physical != null && physical.Items.Count != 0)
@@ -343,7 +343,7 @@ namespace ShaderLab.LanguageServer
             if (inHlsl)
             {
                 var includeConfig = allowIncludes ? configuration : null;
-                if (!list.Items.Any(item => item.Kind == 5))
+                if (!list.Items.Any(item => item.Kind is 2 or 5))
                 {
                     var memberFallback = InteractiveHlslCompletion.CompleteMembers(analysis, offset, Documents, files, includeConfig, token);
                     if (memberFallback != null && memberFallback.List.Items.Count != 0)

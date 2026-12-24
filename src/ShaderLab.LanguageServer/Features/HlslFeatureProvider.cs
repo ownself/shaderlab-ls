@@ -445,6 +445,7 @@ namespace ShaderLab.LanguageServer.Features
             if (views.Count != 0)
             {
                 List<CompletionItem> items = new List<CompletionItem>();
+                bool incomplete = false;
                 foreach (var view in views)
                 {
                     var mapped = view.Analysis.Offsets(analysis.Document.Uri, offset, cursor: true).ToList();
@@ -453,11 +454,16 @@ namespace ShaderLab.LanguageServer.Features
                         var sourcePrevious = view.Analysis.Map.LastOrDefault(m => m.Origin.Uri == analysis.Document.Uri && m.Origin.Span.End <= offset);
                         if (sourcePrevious.Origin != null) { mapped.Add(sourcePrevious.Span.End); }
                     }
-                    foreach (int position in mapped) { items.AddRange(Completion(view.Analysis.FeatureDocument, position)); }
+                    foreach (int position in mapped)
+                    {
+                        var part = CompletionWithStatus(view.Analysis.FeatureDocument, position, cancellation);
+                        incomplete |= part.IsIncomplete;
+                        items.AddRange(part.Items);
+                    }
                 }
                 var distinct = items.DistinctBy(i => (i.Label, i.Kind, i.Detail)).ToList();
                 bool truncated = distinct.Count > 512;
-                return new CompletionList { IsIncomplete = truncated, Items = truncated ? distinct.Take(512).ToList() : distinct };
+                return new CompletionList { IsIncomplete = incomplete || truncated, Items = truncated ? distinct.Take(512).ToList() : distinct };
             }
             List<CompletionItem> result = new List<CompletionItem>();
             HlslSemanticResult? entry = Entry(analysis, offset);
@@ -495,6 +501,14 @@ namespace ShaderLab.LanguageServer.Features
             {
                 HlslToken? owner = tokens.LastOrDefault(t => t.Span.End <= previous.Span.Start && t.Kind != HlslTokenKind.EndOfFile);
                 HlslType? type = owner == null ? null : entry.ExpressionTypes.Where(p => p.Key.Span.End == owner.Span.End).OrderBy(p => p.Key.Span.Length).Select(p => p.Value).FirstOrDefault();
+                if (type != null)
+                {
+                    var builtin = BuiltinMemberCompletion.TryComplete(type.Name, prefix);
+                    if (builtin != null)
+                    {
+                        return builtin;
+                    }
+                }
                 candidates = type == null ? Array.Empty<HlslSymbol>() : type.StructureCandidates.SelectMany(s => s.Members!.Symbols).Where(s => s.Kind == HlslSymbolKind.Field || s.Kind == HlslSymbolKind.Function);
             }
             else

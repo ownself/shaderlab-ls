@@ -57,7 +57,7 @@ namespace ShaderLab.LanguageServer.Analysis
                         if (i + 2 >= tokens.Count || tokens[i + 2].Kind != HlslTokenKind.Identifier ||
                             i + 3 < tokens.Count && (tokens[i + 3].Text == "." || tokens[i + 3].Text == "[" || tokens[i + 3].Text == "(")) { return null; }
                         var swizzle = tokens[i + 2];
-                        if (!Branches(use, swizzle, tick) || SwizzleWidth(swizzle.Text, 4, tick) == 0) { return null; }
+                        if (!Branches(use, swizzle, tick) || !IsPotentialElementSelection(swizzle.Text, tick)) { return null; }
                         result.Swizzle = swizzle;
                     }
                     return result;
@@ -65,7 +65,7 @@ namespace ShaderLab.LanguageServer.Analysis
                 if (next == "." && i + 2 < tokens.Count)
                 {
                     var selection = tokens[i + 2];
-                    if (selection.Kind != HlslTokenKind.Identifier || SwizzleWidth(selection.Text, 4, tick) == 0 ||
+                    if (selection.Kind != HlslTokenKind.Identifier || !IsPotentialElementSelection(selection.Text, tick) ||
                         i + 3 < tokens.Count && (tokens[i + 3].Text == "." || tokens[i + 3].Text == "[" || tokens[i + 3].Text == "(") ||
                         !Branches(use, selection, tick)) { return null; }
                     return new(use, use) { Swizzle = selection, GlobalVector = true };
@@ -89,7 +89,7 @@ namespace ShaderLab.LanguageServer.Analysis
             {
                 foreach (var candidate in binding.Candidates) { tick(); if (!ReferenceEquals(candidate.Scope, semantics.RootScope)) { local = true; } }
             }
-            if (!local && Swizzle == null && SwizzleWidth(Use.Text, 4, tick) != 0)
+            if (!local && Swizzle == null && IsPotentialElementSelection(Use.Text, tick))
             {
                 ValidateGlobal(semantics, root, tick);
                 if (Validated) { GlobalVector = true; Swizzle = Use; SwizzleQuery = true; }
@@ -131,7 +131,7 @@ namespace ShaderLab.LanguageServer.Analysis
             var found = new List<string>();
             var origins = new List<(HlslToken Name, TextSpan Header, string Kind)>();
             var descriptions = new List<string>();
-            bool vectorSelection = Swizzle == null && SwizzleWidth(Use.Text, 4, tick) != 0;
+            bool vectorSelection = Swizzle == null && IsPotentialElementSelection(Use.Text, tick);
             if (vectorSelection)
             {
                 Dictionary<int, int>? branchGroups = null;
@@ -406,17 +406,16 @@ namespace ShaderLab.LanguageServer.Analysis
         {
             foreach (var origin in receiverOrigins) { tick(); emit(origin.Name, origin.Header, origin.Kind); }
         }
+        private static bool IsPotentialElementSelection(string text, Action tick)
+        {
+            if (SwizzleWidth(text, 4, tick) != 0) { return true; }
+            tick();
+            return BuiltinMemberCompletion.MatrixSelectionCount(text, 4, 4) != 0;
+        }
         private static string? VectorDescription(string type, string selection, Action tick)
         {
-            foreach (string scalar in new[] { "float", "half", "double", "int", "uint", "bool" })
-            {
-                tick();
-                if (type.Length != scalar.Length + 1 || !type.StartsWith(scalar, StringComparison.Ordinal)) { continue; }
-                int width = type[^1] - '0';
-                if (width >= 1 && width <= 4 && SwizzleWidth(selection, width, tick) != 0)
-                { return type + "." + selection + " -> " + scalar + (selection.Length == 1 ? "" : selection.Length.ToString()); }
-            }
-            return null;
+            tick();
+            return BuiltinMemberCompletion.DescribeElementSelection(type, selection);
         }
         private static int SwizzleWidth(string text, int width, Action tick)
         {
@@ -502,16 +501,10 @@ namespace ShaderLab.LanguageServer.Analysis
             { if (Swizzle != null) { InvalidSwizzleType = true; } gap("UnsupportedPhysicalDeclaration", node.Span); return; }
             if (Swizzle != null)
             {
-                string? scalar = null; int width = 0;
-                foreach (string builtin in new[] { "float", "half", "double", "int", "uint", "bool" })
-                {
-                    tick();
-                    if (typeStart.Text.Length == builtin.Length + 1 && typeStart.Text.StartsWith(builtin, StringComparison.Ordinal))
-                    { width = typeStart.Text[^1] - '0'; scalar = builtin; }
-                }
-                if (scalar == null || width < 1 || width > 4 || SwizzleWidth(Swizzle.Text, width, tick) == 0)
+                string? description = VectorDescription(typeStart.Text, Swizzle.Text, tick);
+                if (description == null)
                 { InvalidSwizzleType = true; gap("UnsupportedPhysicalSwizzle", node.Span); return; }
-                SwizzleDescriptions.Add(typeStart.Text + "." + Swizzle.Text + " -> " + scalar + (Swizzle.Text.Length == 1 ? "" : Swizzle.Text.Length.ToString()));
+                SwizzleDescriptions.Add(description);
             }
             emit(name, node.Span, kind);
         }
