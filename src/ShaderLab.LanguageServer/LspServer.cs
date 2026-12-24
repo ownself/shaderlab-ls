@@ -121,7 +121,7 @@ namespace ShaderLab.LanguageServer
                 }
             }
             if (parameters.TryGetProperty("rootUri", out JsonElement rootValue) && rootValue.ValueKind == JsonValueKind.String &&
-                Uri.TryCreate(rootValue.GetString(), UriKind.Absolute, out Uri? rootUri) && rootUri.IsFile) { workspaceRoot = rootUri.LocalPath; }
+                Uri.TryCreate(DocumentUri.Normalize(rootValue.GetString()!), UriKind.Absolute, out Uri? rootUri) && rootUri.IsFile) { workspaceRoot = rootUri.LocalPath; }
             if (parameters.TryGetProperty("initializationOptions", out JsonElement options) && options.ValueKind != JsonValueKind.Null)
             {
                 ApplyConfiguration(options);
@@ -129,7 +129,7 @@ namespace ShaderLab.LanguageServer
             if (workspaceRoot == null && parameters.TryGetProperty("workspaceFolders", out JsonElement folders) && folders.ValueKind == JsonValueKind.Array)
             {
                 foreach (JsonElement folder in folders.EnumerateArray())
-                { if (folder.TryGetProperty("uri", out JsonElement value) && value.ValueKind == JsonValueKind.String && Uri.TryCreate(value.GetString(), UriKind.Absolute, out Uri? folderUri) && folderUri.IsFile && UnityEnvironment.IsProject(folderUri.LocalPath)) { workspaceRoot = folderUri.LocalPath; break; } }
+                { if (folder.TryGetProperty("uri", out JsonElement value) && value.ValueKind == JsonValueKind.String && Uri.TryCreate(DocumentUri.Normalize(value.GetString()!), UriKind.Absolute, out Uri? folderUri) && folderUri.IsFile && UnityEnvironment.IsProject(folderUri.LocalPath)) { workspaceRoot = folderUri.LocalPath; break; } }
             }
             RefreshEnvironment(null, token);
             State = ServerState.AwaitingInitialized;
@@ -178,7 +178,7 @@ namespace ShaderLab.LanguageServer
             return Apply(() =>
             {
                 JsonElement document = Property(parameters, "textDocument");
-                string uri = String(document, "uri");
+                string uri = UriOf(document);
                 Documents.Open(uri, String(document, "languageId"), String(document, "text"), Integer(document, "version"));
                 return uri;
             }, token, deferDependents: false);
@@ -201,7 +201,7 @@ namespace ShaderLab.LanguageServer
                     }
                     else { changes.Add(new DocumentChange(text)); }
                 }
-                string uri = String(document, "uri");
+                string uri = UriOf(document);
                 Documents.Change(uri, Integer(document, "version"), changes);
                 return uri;
             }, token, deferDependents: true);
@@ -211,7 +211,7 @@ namespace ShaderLab.LanguageServer
         {
             return Apply(() =>
             {
-                string uri = String(Property(parameters, "textDocument"), "uri");
+                string uri = UriOf(Property(parameters, "textDocument"));
                 Documents.Close(uri);
                 analyses.Remove(uri); dependencyCaptures.Remove(uri); capturedAnalyses.Remove(uri); entryDependencies.Remove(uri); captureMetrics.Remove(uri);
                 return uri;
@@ -322,6 +322,8 @@ namespace ShaderLab.LanguageServer
             if (value.ValueKind != JsonValueKind.String) { throw new RpcInvalidParamsException(); }
             return value.GetString()!;
         }
+
+        private static string UriOf(JsonElement element) { return DocumentUri.Normalize(String(element, "uri")); }
 
         private static int Integer(JsonElement element, string name)
         {

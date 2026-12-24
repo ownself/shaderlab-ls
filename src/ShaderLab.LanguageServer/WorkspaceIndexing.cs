@@ -118,7 +118,7 @@ namespace ShaderLab.LanguageServer
         private Task<JsonElement> References(JsonElement parameters, CancellationToken token) => ReferenceResponse(parameters, token, false);
         private Task<JsonElement> ReferenceResponse(JsonElement parameters, CancellationToken token, bool status)
         {
-            string uri = String(Property(parameters, "textDocument"), "uri");
+            string uri = UriOf(Property(parameters, "textDocument"));
             var context = Property(parameters, "context");
             var include = Property(context, "includeDeclaration");
             if (include.ValueKind != JsonValueKind.True && include.ValueKind != JsonValueKind.False) { throw new RpcInvalidParamsException(); }

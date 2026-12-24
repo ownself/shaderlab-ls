@@ -162,7 +162,7 @@ namespace ShaderLab.LanguageServer
             {
                 if (arguments.ValueKind != JsonValueKind.Array || arguments.GetArrayLength() > 1) { throw new Protocol.RpcInvalidParamsException(); }
                 if (arguments.GetArrayLength() == 1)
-                { if (arguments[0].ValueKind != JsonValueKind.String) { throw new Protocol.RpcInvalidParamsException(); } documentUri = arguments[0].GetString(); }
+                { if (arguments[0].ValueKind != JsonValueKind.String) { throw new Protocol.RpcInvalidParamsException(); } documentUri = DocumentUri.Normalize(arguments[0].GetString()!); }
             }
             RefreshEnvironment(documentUri, token, force: true);
             using JsonDocument result = BuildObjectParameters(writer =>

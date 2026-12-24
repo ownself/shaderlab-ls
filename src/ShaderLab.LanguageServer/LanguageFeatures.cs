@@ -243,7 +243,7 @@ namespace ShaderLab.LanguageServer
         }
         private Task<JsonElement> Completion(JsonElement parameters, CancellationToken token)
         {
-            string uri = String(Property(parameters, "textDocument"), "uri");
+            string uri = UriOf(Property(parameters, "textDocument"));
             OpenDocument document = Documents.Get(uri) ?? throw new RpcInvalidParamsException();
             token.ThrowIfCancellationRequested();
             RefreshEnvironment(uri, token);
@@ -435,7 +435,7 @@ namespace ShaderLab.LanguageServer
         internal Action<CancellationToken>? DefinitionResponsePrepared { get; set; }
         private Task<JsonElement> DefinitionResponse(JsonElement parameters, CancellationToken token, bool explain)
         {
-            string uri = String(Property(parameters, "textDocument"), "uri");
+            string uri = UriOf(Property(parameters, "textDocument"));
             OpenDocument document = Documents.Get(uri) ?? throw new RpcInvalidParamsException();
             RefreshEnvironment(uri, token);
             int generation = Volatile.Read(ref configurationGeneration);
@@ -536,7 +536,7 @@ namespace ShaderLab.LanguageServer
         }
         private DocumentAnalysis GetSingleFileAnalysis(JsonElement parameters, CancellationToken token)
         {
-            string uri = String(Property(parameters, "textDocument"), "uri");
+            string uri = UriOf(Property(parameters, "textDocument"));
             OpenDocument document = Documents.Get(uri) ?? throw new RpcInvalidParamsException();
             token.ThrowIfCancellationRequested();
             RefreshEnvironment(uri, token);
@@ -544,7 +544,7 @@ namespace ShaderLab.LanguageServer
         }
         private DocumentAnalysis GetAnalysis(JsonElement parameters, CancellationToken token)
         {
-            string uri = String(Property(parameters, "textDocument"), "uri");
+            string uri = UriOf(Property(parameters, "textDocument"));
             OpenDocument document = Documents.Get(uri) ?? throw new RpcInvalidParamsException();
             token.ThrowIfCancellationRequested();
             return Analyze(document, token);
@@ -588,7 +588,7 @@ namespace ShaderLab.LanguageServer
             foreach (JsonElement change in changes.EnumerateArray())
             {
                 token.ThrowIfCancellationRequested();
-                string value = String(change, "uri");
+                string value = UriOf(change);
                 int type = Integer(change, "type");
                 if (type < 1 || type > 3) { fullScan = true; }
                 try
