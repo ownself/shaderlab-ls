@@ -8,8 +8,11 @@ const manifest = require("../package.json");
 async function run() {
   const document = await vscode.workspace.openTextDocument(process.env.SHADERLAB_TEST_FILE);
   await vscode.window.showTextDocument(document);
-  assert.strictEqual(document.languageId, "shaderlab");
-  await vscode.extensions.getExtension(`${manifest.publisher}.${manifest.name}`).activate();
+  // Opening a file that belongs to Microsoft's Unity extension must start this extension as well.
+  assert.strictEqual(document.languageId, "UnityShader");
+  const extension = vscode.extensions.getExtension(`${manifest.publisher}.${manifest.name}`);
+  for (let i = 0; i < 100 && !extension.isActive; i++) { await new Promise((resolve) => setTimeout(resolve, 100)); }
+  assert.ok(extension.isActive, "not activated by a UnityShader file");
 
   const contributed = manifest.contributes.commands.map((entry) => entry.command);
   const registered = await vscode.commands.getCommands(true);
@@ -31,6 +34,18 @@ async function run() {
   assert.strictEqual((await status()).analysisProfile, profiles.default);
   const symbols = await vscode.commands.executeCommand("vscode.executeDocumentSymbolProvider", document.uri);
   assert.ok(symbols && symbols.length > 0, "no document symbols");
+
+  // The same features work in HLSL files, whichever extension the language comes from.
+  let hlsl = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(document.uri, "..", "Test.hlsl"));
+  for (const language of ["UnityShader", "hlsl"]) {
+    hlsl = await vscode.languages.setTextDocumentLanguage(hlsl, language);
+    const definitions = await vscode.commands.executeCommand("vscode.executeDefinitionProvider", hlsl.uri, new vscode.Position(1, 27));
+    assert.strictEqual(definitions.length, 1, `no definition in a ${language} file`);
+    const completions = await vscode.commands.executeCommand("vscode.executeCompletionItemProvider", hlsl.uri, new vscode.Position(1, 30));
+    assert.ok(completions.items.some((item) => (item.label.label || item.label) === "helper" && item.kind === vscode.CompletionItemKind.Function), `no completion in a ${language} file`);
+  }
+  assert.strictEqual((await vscode.languages.setTextDocumentLanguage(document, "shaderlab")).languageId, "shaderlab");
+  assert.ok((await vscode.commands.executeCommand("vscode.executeDocumentSymbolProvider", document.uri)).length > 0);
 
   // A server that cannot start must leave the extension usable, so the path can be fixed and retried.
   const settings = vscode.workspace.getConfiguration("shaderlab");

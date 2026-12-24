@@ -10,6 +10,7 @@ const server = require("./server");
 const ANALYSIS_PROFILES = ["d3d11", "vulkan", "gles3", "symbolic"];
 
 const DOWNLOADED = "download";
+const UNITY_EXTENSION_LANGUAGE = "UnityShader";
 
 let client = null;
 let statusBarItem = null;
@@ -76,6 +77,16 @@ function resolveServer(context) {
   return downloaded && launch(downloaded.path, DOWNLOADED);
 }
 
+/**
+ * Microsoft's Unity extension registers .shader, .hlsl, .cginc and .compute files as "UnityShader",
+ * which the server does not know. Report such files by the language their extension stands for.
+ */
+function withServerLanguage(document) {
+  if (document.languageId !== UNITY_EXTENSION_LANGUAGE) { return document; }
+  const languageId = document.uri.path.toLowerCase().endsWith(".shader") ? "shaderlab" : "hlsl";
+  return Object.create(document, { languageId: { value: languageId, enumerable: true } });
+}
+
 function updateStatusBar(profile) {
   if (!statusBarItem) { return; }
   statusBarItem.text = `$(symbol-color) ShaderLab: ${profile}`;
@@ -113,7 +124,12 @@ async function startClient(context) {
       { scheme: "file", language: "hlsl" },
       { scheme: "untitled", language: "shaderlab" },
       { scheme: "untitled", language: "hlsl" },
+      // Not every file of this language: it also covers .raytrace, which the server does not support.
+      { scheme: "file", language: UNITY_EXTENSION_LANGUAGE, pattern: "**/*.{shader,hlsl,cginc,compute}" },
     ],
+    middleware: {
+      didOpen: (document, next) => next(withServerLanguage(document)),
+    },
     initializationOptions: initOptions,
     synchronize: {
       configurationSection: "shaderlab",

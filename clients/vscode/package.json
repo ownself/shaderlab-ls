@@ -19,7 +19,8 @@
   ],
   "activationEvents": [
     "onLanguage:shaderlab",
-    "onLanguage:hlsl"
+    "onLanguage:hlsl",
+    "onLanguage:UnityShader"
   ],
   "main": "./src/extension.js",
   "scripts": {
