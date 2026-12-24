@@ -55,6 +55,35 @@
         ]
       }
     ],
+    "semanticTokenScopes": [
+      {
+        "language": "shaderlab",
+        "scopes": {
+          "type.defaultLibrary": ["storage.type.hlsl"],
+          "function.defaultLibrary": ["support.function.builtin.hlsl"],
+          "variable.readonly": ["variable.other.constant.hlsl"],
+          "macro.defaultLibrary": ["entity.name.function.preprocessor.unity.shaderlab"]
+        }
+      },
+      {
+        "language": "hlsl",
+        "scopes": {
+          "type.defaultLibrary": ["storage.type.hlsl"],
+          "function.defaultLibrary": ["support.function.builtin.hlsl"],
+          "variable.readonly": ["variable.other.constant.hlsl"],
+          "macro.defaultLibrary": ["entity.name.function.preprocessor.unity.hlsl"]
+        }
+      },
+      {
+        "language": "UnityShader",
+        "scopes": {
+          "type.defaultLibrary": ["storage.type.unity"],
+          "function.defaultLibrary": ["support.function.any-method.unity"],
+          "variable.readonly": ["support.variable.input.unity"],
+          "macro.defaultLibrary": ["entity.name.function.preprocessor.unity"]
+        }
+      }
+    ],
     "commands": [
       {
         "command": "shaderlabLs.rescanDependencies",

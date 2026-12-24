@@ -327,13 +327,16 @@ namespace ShaderLab.Tests
             string hlsl =
                 "TEXTURE2D(_BaseMap);\n" +
                 "SAMPLER(sampler_BaseMap);\n" +
+                "float4 _BaseColor;\n" +
+                "static float gMutable;\n" +
                 "real4 Frag(InputData inputData, float4x4 m) : SV_Target\n" +
                 "{\n" +
+                "    const float kGain = 2.0;\n" +
                 "    float3 worldPos = TransformObjectToWorld(inputData.positionWS.xyz);\n" +
                 "    real4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, inputData.uv);\n" +
                 "    float4 direct = _BaseMap.Sample(sampler_BaseMap, inputData.uv);\n" +
-                "    float s = m._m03;\n" +
-                "    return tex + direct + float4(worldPos, s);\n" +
+                "    float s = saturate(m._m03 * _Time.x * kGain + gMutable);\n" +
+                "    return tex * _BaseColor + direct + float4(worldPos, s);\n" +
                 "}\n";
 
             var store = new DocumentStore();
@@ -342,9 +345,9 @@ namespace ShaderLab.Tests
             var analysis = new DocumentAnalysis(store.Get(uri)!);
             var sem = SemanticTokensProvider.Build(analysis, CancellationToken.None);
 
-            // Decode relative semantic tokens into (text, tokenType)
+            // Decode relative semantic tokens into (text, tokenType, modifiers)
             var lines = hlsl.Split('\n');
-            var decoded = new List<(string Text, string Type)>();
+            var decoded = new List<(string Text, string Type, int Mods)>();
             int line = 0, ch = 0;
             for (int i = 0; i < sem.Data.Count; i += 5)
             {
@@ -352,25 +355,42 @@ namespace ShaderLab.Tests
                 int dStart = sem.Data[i + 1];
                 int len = sem.Data[i + 2];
                 int typeIdx = sem.Data[i + 3];
+                int mods = sem.Data[i + 4];
                 if (dLine > 0) { line += dLine; ch = dStart; }
                 else { ch += dStart; }
-                decoded.Add((lines[line].Substring(ch, len), SemanticTokensProvider.TokenTypes[typeIdx]));
+                decoded.Add((lines[line].Substring(ch, len), SemanticTokensProvider.TokenTypes[typeIdx], mods));
             }
 
-            Assert.Contains(("TEXTURE2D", "macro"), decoded);
-            Assert.Contains(("SAMPLER", "macro"), decoded);
-            Assert.Contains(("SAMPLE_TEXTURE2D", "macro"), decoded);
-            Assert.Contains(("real4", "type"), decoded);
-            Assert.Contains(("float3", "type"), decoded);
-            Assert.Contains(("float4x4", "type"), decoded);
-            Assert.Contains(("float", "type"), decoded);
-            Assert.Contains(("InputData", "struct"), decoded);
-            Assert.Contains(("SV_Target", "modifier"), decoded);
-            Assert.Contains(("TransformObjectToWorld", "function"), decoded);
-            Assert.Contains(("Sample", "function"), decoded);
-            Assert.Contains(("positionWS", "property"), decoded);
-            Assert.Contains(("xyz", "property"), decoded);
-            Assert.Contains(("_m03", "property"), decoded);
+            const int ModDeclaration = 1;
+            const int ModReadonly = 2;
+            const int ModDefaultLibrary = 8;
+
+            Assert.Contains(("TEXTURE2D", "macro", ModDefaultLibrary), decoded);
+            Assert.Contains(("SAMPLER", "macro", ModDefaultLibrary), decoded);
+            Assert.Contains(("SAMPLE_TEXTURE2D", "macro", ModDefaultLibrary), decoded);
+            Assert.Contains(("real4", "type", ModDefaultLibrary), decoded);
+            Assert.Contains(("float3", "type", ModDefaultLibrary), decoded);
+            Assert.Contains(("float4x4", "type", ModDefaultLibrary), decoded);
+            Assert.Contains(("float", "type", ModDefaultLibrary), decoded);
+            Assert.Contains(("InputData", "struct", 0), decoded);
+            Assert.Contains(("SV_Target", "modifier", 0), decoded);
+            Assert.Contains(("TransformObjectToWorld", "function", 0), decoded);
+            Assert.Contains(("saturate", "function", ModDefaultLibrary), decoded);
+            Assert.Contains(("Sample", "function", 0), decoded);
+            Assert.Contains(("positionWS", "property", 0), decoded);
+            Assert.Contains(("xyz", "property", 0), decoded);
+            Assert.Contains(("_m03", "property", 0), decoded);
+
+            // Uniform / const / built-in Unity globals carry readonly; static mutable globals and ordinary locals do not.
+            Assert.Contains(("_BaseColor", "variable", ModDeclaration | ModReadonly), decoded);
+            Assert.Contains(("_BaseColor", "variable", ModReadonly), decoded);
+            Assert.Contains(("kGain", "variable", ModDeclaration | ModReadonly), decoded);
+            Assert.Contains(("kGain", "variable", ModReadonly), decoded);
+            Assert.Contains(("_Time", "variable", ModReadonly | ModDefaultLibrary), decoded);
+            Assert.Contains(("gMutable", "variable", ModDeclaration), decoded);
+            Assert.Contains(("gMutable", "variable", 0), decoded);
+            Assert.Contains(("worldPos", "variable", ModDeclaration), decoded);
+            Assert.Contains(("worldPos", "variable", 0), decoded);
         }
     }
 }

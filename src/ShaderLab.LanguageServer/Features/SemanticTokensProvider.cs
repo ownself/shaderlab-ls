@@ -33,9 +33,10 @@ namespace ShaderLab.LanguageServer.Features
 
         public static readonly string[] TokenModifiers =
         {
-            "declaration", // bit 0 (1)
-            "readonly",    // bit 1 (2)
-            "deprecated"   // bit 2 (4)
+            "declaration",    // bit 0 (1)
+            "readonly",       // bit 1 (2)
+            "deprecated",     // bit 2 (4)
+            "defaultLibrary"  // bit 3 (8)
         };
 
         private const int TypeNamespace = 0;
@@ -50,6 +51,8 @@ namespace ShaderLab.LanguageServer.Features
         private const int TypeComment = 10;
 
         private const int ModDeclaration = 1;
+        private const int ModReadonly = 2;
+        private const int ModDefaultLibrary = 8;
 
         private static readonly HashSet<string> ResourceTypes = new(StringComparer.Ordinal)
         {
@@ -97,6 +100,22 @@ namespace ShaderLab.LanguageServer.Features
             "LOAD_TEXTURE2D", "LOAD_TEXTURE2D_LOD", "LOAD_TEXTURE2D_MS", "LOAD_TEXTURE2D_X", "LOAD_TEXTURE2D_X_LOD",
             "GATHER_TEXTURE2D", "GATHER_RED_TEXTURE2D", "GATHER_GREEN_TEXTURE2D", "GATHER_BLUE_TEXTURE2D", "GATHER_ALPHA_TEXTURE2D",
             "TRANSFORM_TEX", "ZERO_INITIALIZE", "INITIALIZE_OUTPUT", "REAL_IS_HALF"
+        };
+
+        private static readonly HashSet<string> UnityBuiltinVariables = new(StringComparer.Ordinal)
+        {
+            "_Time", "_SinTime", "_CosTime", "unity_DeltaTime",
+            "_ProjectionParams", "_ScreenParams", "_ZBufferParams",
+            "_WorldSpaceCameraPos", "_WorldSpaceLightPos0",
+            "unity_ObjectToWorld", "unity_WorldToObject",
+            "unity_MatrixV", "unity_MatrixVP", "unity_MatrixInvV", "unity_MatrixInvVP",
+            "unity_CameraProjection", "unity_CameraInvProjection", "unity_OrthoParams",
+            "_MainLightPosition", "_MainLightColor", "_MainLightOcclusionProbes",
+            "unity_SpecCube0", "unity_SpecCube0_HDR", "unity_Lightmap", "unity_LightmapInd",
+            "unity_SHAr", "unity_SHAg", "unity_SHAb", "unity_SHBr", "unity_SHBg", "unity_SHBb", "unity_SHC",
+            "unity_FogColor", "unity_FogParams",
+            "unity_AmbientSky", "unity_AmbientEquator", "unity_AmbientGround",
+            "unity_LODFade", "unity_WorldTransformParams"
         };
 
         private readonly record struct RawToken(int Line, int Character, int Length, int Type, int Modifiers);
@@ -174,7 +193,7 @@ namespace ShaderLab.LanguageServer.Features
                     {
                         if (el is SyntaxToken tok && tok.Kind == SyntaxKind.IdentifierToken)
                         {
-                            emit(tok.Span, TypeProperty, ModDeclaration);
+                            emit(tok.Span, TypeProperty, ModDeclaration | ModReadonly);
                             break;
                         }
                     }
@@ -191,9 +210,14 @@ namespace ShaderLab.LanguageServer.Features
             var parse = semantics.Parse;
             string text = analysis.Source.Text;
             var declarations = new Dictionary<TextSpan, HlslSymbol>(semantics.Symbols.Count);
+            var cbufferScopes = new HashSet<HlslScope>();
             foreach (var sym in semantics.Symbols)
             {
                 declarations.TryAdd(sym.Declaration, sym);
+                if (sym.Kind == HlslSymbolKind.ConstantBuffer && sym.Members != null)
+                {
+                    cbufferScopes.Add(sym.Members);
+                }
             }
             var bindings = new Dictionary<TextSpan, HlslBinding>(semantics.Bindings.Count);
             foreach (var bind in semantics.Bindings)
@@ -220,10 +244,12 @@ namespace ShaderLab.LanguageServer.Features
                 }
             }
 
-            // Collect HLSL semantic annotation tokens (: SV_Target, : POSITION, : TEXCOORD0, etc.)
-            // and type-position tokens (including external struct types from #include headers).
+            // Collect HLSL semantic annotation tokens (: SV_Target, : POSITION, : TEXCOORD0, etc.),
+            // type-position tokens (including external struct types from #include headers), and const/static qualifiers.
             var semanticAnnotations = new HashSet<TextSpan>();
             var typePositionSpans = new HashSet<TextSpan>();
+            var constDeclaredSpans = new HashSet<TextSpan>();
+            var staticDeclaredSpans = new HashSet<TextSpan>();
             var stack = new Stack<HlslNode>();
             stack.Push(parse.Root);
             while (stack.Count > 0)
@@ -248,10 +274,49 @@ namespace ShaderLab.LanguageServer.Features
                         }
                     }
                 }
+                else if (node.Kind is HlslNodeKind.Declaration or HlslNodeKind.Parameter &&
+                    node.Elements.Count >= 2 &&
+                    node.Elements[0] is HlslNode declType && declType.Kind == HlslNodeKind.Type)
+                {
+                    bool isConst = false;
+                    bool isStatic = false;
+                    foreach (var el in declType.Elements)
+                    {
+                        if (el is HlslToken qt && !qt.IsMissing)
+                        {
+                            if (qt.Text == "const") { isConst = true; }
+                            else if (qt.Text == "static") { isStatic = true; }
+                        }
+                    }
+                    if (isConst || isStatic)
+                    {
+                        foreach (var el in node.Elements)
+                        {
+                            if (el is HlslToken idTok && !idTok.IsMissing && idTok.Kind == HlslTokenKind.Identifier)
+                            {
+                                if (isConst) { constDeclaredSpans.Add(idTok.Span); }
+                                if (isStatic) { staticDeclaredSpans.Add(idTok.Span); }
+                                break;
+                            }
+                        }
+                    }
+                }
                 foreach (var el in node.Elements)
                 {
                     if (el is HlslNode child) { stack.Push(child); }
                 }
+            }
+
+            bool IsReadonlySymbol(HlslSymbol sym)
+            {
+                if (constDeclaredSpans.Contains(sym.Declaration)) { return true; }
+                if (sym.Kind is HlslSymbolKind.Variable or HlslSymbolKind.Field && cbufferScopes.Contains(sym.Scope)) { return true; }
+                // Top-level HLSL globals (uniforms, material properties, textures, samplers) are read-only shader inputs unless static.
+                if (sym.Kind == HlslSymbolKind.Variable && ReferenceEquals(sym.Scope, semantics.RootScope) && !staticDeclaredSpans.Contains(sym.Declaration))
+                {
+                    return true;
+                }
+                return false;
             }
 
             // Determine active offsets if a concrete routed entry exists so inactive conditional branches can be dimmed.
@@ -298,7 +363,7 @@ namespace ShaderLab.LanguageServer.Features
                 {
                     if (BuiltinMemberCompletion.IsBuiltinScalar(tok.Text))
                     {
-                        emit(tok.Span, TypeType, 0);
+                        emit(tok.Span, TypeType, ModDefaultLibrary);
                     }
                     continue;
                 }
@@ -307,23 +372,38 @@ namespace ShaderLab.LanguageServer.Features
 
                 if (declarations.TryGetValue(tok.Span, out var decl))
                 {
-                    emit(tok.Span, MapSymbolKind(decl.Kind), ModDeclaration);
+                    int mods = ModDeclaration | (IsReadonlySymbol(decl) ? ModReadonly : 0);
+                    emit(tok.Span, MapSymbolKind(decl.Kind), mods);
                     continue;
                 }
 
                 if (bindings.TryGetValue(tok.Span, out var bind) && bind.Candidates.Count > 0)
                 {
-                    emit(tok.Span, MapSymbolKind(bind.Candidates[0].Kind), 0);
+                    var sym = bind.Candidates[0];
+                    int mods = IsReadonlySymbol(sym) ? ModReadonly : 0;
+                    emit(tok.Span, MapSymbolKind(sym.Kind), mods);
                     continue;
                 }
 
                 if (ResourceTypes.Contains(tok.Text) || BuiltinMemberCompletion.IsBuiltinNumericType(tok.Text))
                 {
-                    emit(tok.Span, TypeType, 0);
+                    emit(tok.Span, TypeType, ModDefaultLibrary);
                     continue;
                 }
 
-                if (definedMacros.Contains(tok.Text) || UnityMacros.Contains(tok.Text) || LooksLikeAllCapsMacro(tok.Text))
+                if (definedMacros.Contains(tok.Text))
+                {
+                    emit(tok.Span, TypeMacro, 0);
+                    continue;
+                }
+
+                if (UnityMacros.Contains(tok.Text) || tok.Text.StartsWith("UNITY_", StringComparison.Ordinal) || tok.Text.StartsWith("SHADER_API_", StringComparison.Ordinal))
+                {
+                    emit(tok.Span, TypeMacro, ModDefaultLibrary);
+                    continue;
+                }
+
+                if (LooksLikeAllCapsMacro(tok.Text))
                 {
                     emit(tok.Span, TypeMacro, 0);
                     continue;
@@ -342,7 +422,8 @@ namespace ShaderLab.LanguageServer.Features
                 {
                     if (!ControlKeywords.Contains(tok.Text))
                     {
-                        emit(tok.Span, TypeFunction, 0);
+                        int fnMods = IntrinsicDocumentation.IsKnownIntrinsic(tok.Text) ? ModDefaultLibrary : 0;
+                        emit(tok.Span, TypeFunction, fnMods);
                     }
                     continue;
                 }
@@ -350,6 +431,12 @@ namespace ShaderLab.LanguageServer.Features
                 if (typePositionSpans.Contains(tok.Span))
                 {
                     emit(tok.Span, TypeStruct, 0);
+                    continue;
+                }
+
+                if (UnityBuiltinVariables.Contains(tok.Text))
+                {
+                    emit(tok.Span, TypeVariable, ModReadonly | ModDefaultLibrary);
                 }
             }
         }
