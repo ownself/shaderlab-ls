@@ -46,6 +46,13 @@
         "language": "shaderlab",
         "scopeName": "source.shaderlab",
         "path": "./syntaxes/shaderlab.tmLanguage.json"
+      },
+      {
+        "scopeName": "unity.hlsl.injection",
+        "path": "./syntaxes/unity-hlsl.injection.json",
+        "injectTo": [
+          "source.hlsl"
+        ]
       }
     ],
     "commands": [

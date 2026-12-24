@@ -55,16 +55,48 @@ namespace ShaderLab.LanguageServer.Features
         {
             "Texture1D", "Texture1DArray", "Texture2D", "Texture2DArray", "Texture2DMS", "Texture2DMSArray",
             "Texture3D", "TextureCube", "TextureCubeArray", "RWTexture1D", "RWTexture1DArray", "RWTexture2D",
-            "RWTexture2DArray", "RWTexture3D", "SamplerState", "SamplerComparisonState", "sampler2D", "sampler3D",
-            "samplerCUBE", "Buffer", "RWBuffer", "ByteAddressBuffer", "RWByteAddressBuffer", "StructuredBuffer",
+            "RWTexture2DArray", "RWTexture3D", "FeedbackTexture2D", "FeedbackTexture2DArray",
+            "SubpassInput", "SubpassInputMS",
+            "SamplerState", "SamplerComparisonState", "sampler", "sampler1D", "sampler2D", "sampler3D", "samplerCUBE",
+            "Buffer", "RWBuffer", "ByteAddressBuffer", "RWByteAddressBuffer", "StructuredBuffer",
             "RWStructuredBuffer", "AppendStructuredBuffer", "ConsumeStructuredBuffer", "ConstantBuffer",
-            "RaytracingAccelerationStructure"
+            "PointStream", "LineStream", "TriangleStream", "InputPatch", "OutputPatch",
+            "RayDesc", "RayQuery", "RaytracingAccelerationStructure", "BuiltInTriangleIntersectionAttributes",
+            "vector", "matrix"
         };
 
-        private static readonly HashSet<string> UnityAttributeMacros = new(StringComparer.Ordinal)
+        private static readonly HashSet<string> TypeQualifiers = new(StringComparer.Ordinal)
+        {
+            "const", "static", "uniform", "extern", "inline", "in", "out", "inout",
+            "row_major", "column_major", "groupshared", "precise", "volatile",
+            "nointerpolation", "centroid", "linear", "noperspective", "sample",
+            "globallycoherent", "snorm", "unorm", "struct"
+        };
+
+        private static readonly HashSet<string> ControlKeywords = new(StringComparer.Ordinal)
+        {
+            "if", "else", "for", "while", "do", "switch", "case", "default",
+            "return", "break", "continue", "discard", "sizeof", "register", "packoffset"
+        };
+
+        private static readonly HashSet<string> UnityMacros = new(StringComparer.Ordinal)
         {
             "UNITY_BRANCH", "UNITY_FLATTEN", "UNITY_UNROLL", "UNITY_LOOP", "UNITY_FASTOPT",
-            "UNITY_FORCECASE", "UNITY_CALL"
+            "UNITY_FORCECASE", "UNITY_CALL",
+            "CBUFFER_START", "CBUFFER_END",
+            "TEXTURE2D", "TEXTURE2D_X", "TEXTURE2D_FLOAT", "TEXTURE2D_HALF", "TEXTURE2D_SHADOW",
+            "TEXTURE2D_X_FLOAT", "TEXTURE2D_X_HALF", "TEXTURE2D_X_UINT", "TEXTURE2D_X_INT",
+            "TEXTURE2D_ARRAY", "TEXTURE2D_ARRAY_SHADOW", "TEXTURE2D_MS", "TEXTURE2D_X_MS", "TEXTURE2D_ARRAY_MS",
+            "TEXTURE3D", "TEXTURECUBE", "TEXTURECUBE_SHADOW", "TEXTURECUBE_ARRAY",
+            "RW_TEXTURE2D", "RW_TEXTURE2D_X", "RW_TEXTURE2D_ARRAY", "RW_TEXTURE3D",
+            "SAMPLER", "SAMPLER_CMP",
+            "SAMPLE_TEXTURE2D", "SAMPLE_TEXTURE2D_LOD", "SAMPLE_TEXTURE2D_BIAS", "SAMPLE_TEXTURE2D_GRAD",
+            "SAMPLE_TEXTURE2D_ARRAY", "SAMPLE_TEXTURE2D_ARRAY_LOD", "SAMPLE_TEXTURE2D_SHADOW",
+            "SAMPLE_TEXTURE2D_X", "SAMPLE_TEXTURE2D_X_LOD", "SAMPLE_TEXTURE3D", "SAMPLE_TEXTURE3D_LOD",
+            "SAMPLE_TEXTURECUBE", "SAMPLE_TEXTURECUBE_LOD", "SAMPLE_TEXTURECUBE_BIAS",
+            "LOAD_TEXTURE2D", "LOAD_TEXTURE2D_LOD", "LOAD_TEXTURE2D_MS", "LOAD_TEXTURE2D_X", "LOAD_TEXTURE2D_X_LOD",
+            "GATHER_TEXTURE2D", "GATHER_RED_TEXTURE2D", "GATHER_GREEN_TEXTURE2D", "GATHER_BLUE_TEXTURE2D", "GATHER_ALPHA_TEXTURE2D",
+            "TRANSFORM_TEX", "ZERO_INITIALIZE", "INITIALIZE_OUTPUT", "REAL_IS_HALF"
         };
 
         private readonly record struct RawToken(int Line, int Character, int Length, int Type, int Modifiers);
@@ -188,8 +220,10 @@ namespace ShaderLab.LanguageServer.Features
                 }
             }
 
-            // Collect HLSL semantic annotation tokens (: SV_Target, : POSITION, : TEXCOORD0, etc.).
+            // Collect HLSL semantic annotation tokens (: SV_Target, : POSITION, : TEXCOORD0, etc.)
+            // and type-position tokens (including external struct types from #include headers).
             var semanticAnnotations = new HashSet<TextSpan>();
+            var typePositionSpans = new HashSet<TextSpan>();
             var stack = new Stack<HlslNode>();
             stack.Push(parse.Root);
             while (stack.Count > 0)
@@ -201,6 +235,18 @@ namespace ShaderLab.LanguageServer.Features
                     node.Elements[1] is HlslToken semTok && !semTok.IsMissing)
                 {
                     semanticAnnotations.Add(semTok.Span);
+                }
+                else if (node.Kind == HlslNodeKind.Type)
+                {
+                    foreach (var el in node.Elements)
+                    {
+                        if (el is HlslToken typeTok && !typeTok.IsMissing &&
+                            typeTok.Kind == HlslTokenKind.Identifier &&
+                            !TypeQualifiers.Contains(typeTok.Text))
+                        {
+                            typePositionSpans.Add(typeTok.Span);
+                        }
+                    }
                 }
                 foreach (var el in node.Elements)
                 {
@@ -248,6 +294,15 @@ namespace ShaderLab.LanguageServer.Features
                     continue;
                 }
 
+                if (tok.Kind == HlslTokenKind.Keyword)
+                {
+                    if (BuiltinMemberCompletion.IsBuiltinScalar(tok.Text))
+                    {
+                        emit(tok.Span, TypeType, 0);
+                    }
+                    continue;
+                }
+
                 if (tok.Kind != HlslTokenKind.Identifier) { continue; }
 
                 if (declarations.TryGetValue(tok.Span, out var decl))
@@ -262,27 +317,39 @@ namespace ShaderLab.LanguageServer.Features
                     continue;
                 }
 
-                if (ResourceTypes.Contains(tok.Text))
+                if (ResourceTypes.Contains(tok.Text) || BuiltinMemberCompletion.IsBuiltinNumericType(tok.Text))
                 {
                     emit(tok.Span, TypeType, 0);
                     continue;
                 }
 
-                if (definedMacros.Contains(tok.Text) || UnityAttributeMacros.Contains(tok.Text))
+                if (definedMacros.Contains(tok.Text) || UnityMacros.Contains(tok.Text) || LooksLikeAllCapsMacro(tok.Text))
                 {
                     emit(tok.Span, TypeMacro, 0);
                     continue;
                 }
 
-                if (i + 1 < tokens.Count && tokens[i + 1].Text == "(" && IntrinsicDocumentation.IsKnownIntrinsic(tok.Text))
+                bool followedByParen = i + 1 < tokens.Count && tokens[i + 1].Text == "(";
+                bool afterDot = i > 0 && tokens[i - 1].Text == ".";
+
+                if (afterDot)
                 {
-                    emit(tok.Span, TypeFunction, 0);
+                    emit(tok.Span, followedByParen ? TypeFunction : TypeProperty, 0);
                     continue;
                 }
 
-                if (LooksLikeAllCapsMacro(tok.Text))
+                if (followedByParen)
                 {
-                    emit(tok.Span, TypeMacro, 0);
+                    if (!ControlKeywords.Contains(tok.Text))
+                    {
+                        emit(tok.Span, TypeFunction, 0);
+                    }
+                    continue;
+                }
+
+                if (typePositionSpans.Contains(tok.Span))
+                {
+                    emit(tok.Span, TypeStruct, 0);
                 }
             }
         }

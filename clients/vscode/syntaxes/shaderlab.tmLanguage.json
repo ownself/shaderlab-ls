@@ -6,9 +6,14 @@
     { "include": "#comments" },
     { "include": "#strings" },
     { "include": "#preprocessor" },
+    { "include": "#attributes" },
     { "include": "#shaderlab-keywords" },
+    { "include": "#hlsl-semantics" },
     { "include": "#hlsl-types" },
+    { "include": "#unity-macros" },
     { "include": "#hlsl-keywords" },
+    { "include": "#hlsl-intrinsics" },
+    { "include": "#function-calls" },
     { "include": "#numbers" }
   ],
   "repository": {
@@ -20,29 +25,137 @@
     },
     "strings": {
       "patterns": [
-        { "name": "string.quoted.double.shaderlab", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.shaderlab", "match": "\\\\." }] }
+        {
+          "name": "string.quoted.double.shaderlab",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            { "name": "constant.character.escape.shaderlab", "match": "\\\\." }
+          ]
+        }
       ]
     },
     "preprocessor": {
       "patterns": [
-        { "name": "meta.preprocessor.shaderlab", "match": "^\\s*#\\s*(include_with_pragmas|include|define|undef|pragma|if|ifdef|ifndef|elif|else|endif|error|warning|line|region|endregion)\\b" }
+        {
+          "match": "^\\s*(#\\s*(?:include_with_pragmas|include))\\s*(<[^>]+>|\"[^\"]+\")",
+          "captures": {
+            "1": { "name": "keyword.control.directive.include.shaderlab" },
+            "2": { "name": "string.quoted.other.include.shaderlab" }
+          }
+        },
+        {
+          "match": "^\\s*(#\\s*pragma)\\s+(vertex|fragment|hull|domain|geometry|kernel|target|multi_compile[A-Za-z0-9_]*|shader_feature[A-Za-z0-9_]*|skip_variants|prefer_hlslcc|exclude_renderers|only_renderers|require|enable_d3d11_debug_symbols|enable_cbuffer|instancing_options|surface|raytracing|editor_sync_compilation|use_dxc|warning|pack_matrix)\\b",
+          "captures": {
+            "1": { "name": "keyword.control.directive.pragma.shaderlab" },
+            "2": { "name": "support.function.pragma.shaderlab" }
+          }
+        },
+        {
+          "match": "^\\s*(#\\s*define)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.control.directive.define.shaderlab" },
+            "2": { "name": "entity.name.function.preprocessor.shaderlab" }
+          }
+        },
+        {
+          "name": "keyword.control.directive.shaderlab",
+          "match": "^\\s*#\\s*(include_with_pragmas|include|define|undef|pragma|if|ifdef|ifndef|elif|else|endif|error|warning|line|region|endregion)\\b"
+        }
+      ]
+    },
+    "attributes": {
+      "patterns": [
+        {
+          "match": "\\[\\s*(HideInInspector|NoScaleOffset|Normal|HDR|Gamma|PerRendererData|MainTexture|MainColor|Header|Space|Toggle|ToggleOff|Enum|KeywordEnum|PowerSlider|IntRange|unroll|loop|branch|flatten|fastopt|forcecase|call|numthreads|maxvertexcount|domain|partitioning|outputtopology|outputcontrolpoints|patchconstantfunc|earlydepthstencil|instance|shader|allow_uav_condition)\\b",
+          "captures": {
+            "1": { "name": "entity.other.attribute-name.shaderlab" }
+          }
+        }
       ]
     },
     "shaderlab-keywords": {
       "patterns": [
-        { "name": "keyword.control.block.shaderlab", "match": "\\b(Shader|Properties|SubShader|Pass|GrabPass|UsePass|Tags|Stencil|Fallback|CustomEditor|CustomEditorForRenderPipeline|PackageRequirements|Dependency|HLSLPROGRAM|HLSLINCLUDE|ENDHLSL|CGPROGRAM|CGINCLUDE|ENDCG|GLSLPROGRAM|GLSLINCLUDE|ENDGLSL)\\b" },
-        { "name": "support.function.state.shaderlab", "match": "\\b(Cull|ZWrite|ZTest|ZClip|Blend|BlendOp|ColorMask|Offset|AlphaToMask|LOD|Name|Ref|ReadMask|WriteMask|Comp|CompFront|CompBack|Fail|ZFail|PassFront|PassBack|FailFront|FailBack|ZFailFront|ZFailBack|Lighting|AlphaTest)\\b" }
+        {
+          "name": "keyword.control.block.shaderlab",
+          "match": "\\b(Shader|Properties|SubShader|Pass|GrabPass|UsePass|Tags|Stencil|Fallback|CustomEditor|CustomEditorForRenderPipeline|PackageRequirements|Dependency|Category|HLSLPROGRAM|HLSLINCLUDE|ENDHLSL|CGPROGRAM|CGINCLUDE|ENDCG|GLSLPROGRAM|GLSLINCLUDE|ENDGLSL)\\b"
+        },
+        {
+          "name": "support.function.state.shaderlab",
+          "match": "\\b(Cull|ZWrite|ZTest|ZClip|Blend|BlendOp|ColorMask|Offset|AlphaToMask|LOD|Name|Ref|ReadMask|WriteMask|Comp|CompFront|CompBack|Fail|ZFail|PassFront|PassBack|FailFront|FailBack|ZFailFront|ZFailBack|Lighting|AlphaTest|Conservative|BindChannels|Fog|Material|SetTexture|SeparateSpecular)\\b"
+        },
+        {
+          "name": "support.type.property.shaderlab",
+          "match": "\\b(2D|2DArray|3D|Cube|CubeArray|Color|Vector|Float|Int|Integer|Range)\\b"
+        },
+        {
+          "name": "constant.language.state.shaderlab",
+          "match": "\\b(Off|On|Front|Back|Always|Never|Less|LEqual|Equal|GEqual|Greater|NotEqual|Zero|One|DstColor|SrcColor|OneMinusDstColor|SrcAlpha|OneMinusSrcColor|DstAlpha|OneMinusDstAlpha|SrcAlphaSaturate|OneMinusSrcAlpha|Add|Sub|RevSub|Min|Max|Keep|Replace|IncrSat|DecrSat|Invert|IncrWrap|DecrWrap|RGBA|RGB)\\b"
+        }
+      ]
+    },
+    "hlsl-semantics": {
+      "patterns": [
+        {
+          "match": ":\\s*(SV_[A-Za-z0-9_]+|POSITION\\d*|NORMAL\\d*|TANGENT\\d*|BINORMAL\\d*|COLOR\\d*|TEXCOORD\\d*|BLENDWEIGHT\\d*|BLENDINDICES\\d*|PSIZE\\d*|FOG|DEPTH\\d*|VFACE|VPOS|INSTANCEID)\\b",
+          "captures": {
+            "1": { "name": "variable.parameter.semantic.hlsl" }
+          }
+        }
       ]
     },
     "hlsl-types": {
       "patterns": [
-        { "name": "storage.type.hlsl", "match": "\\b(void|bool|int|uint|half|float|double|min16float|min10float|min16int|min16uint)([1-4](x[1-4])?)?\\b" },
-        { "name": "support.type.resource.hlsl", "match": "\\b(Texture1D|Texture1DArray|Texture2D|Texture2DArray|Texture2DMS|Texture2DMSArray|Texture3D|TextureCube|TextureCubeArray|RWTexture1D|RWTexture2D|RWTexture3D|SamplerState|SamplerComparisonState|sampler2D|sampler3D|samplerCUBE|Buffer|RWBuffer|ByteAddressBuffer|RWByteAddressBuffer|StructuredBuffer|RWStructuredBuffer|AppendStructuredBuffer|ConsumeStructuredBuffer|ConstantBuffer|CBUFFER_START|CBUFFER_END|TEXTURE2D|SAMPLER)\\b" }
+        {
+          "name": "storage.type.hlsl",
+          "match": "\\b(void|bool|int|uint|dword|half|float|double|fixed|real|min16float|min10float|min16int|min16uint|min12int|float16_t|int16_t|uint16_t|int64_t|uint64_t)([1-4](x[1-4])?)?\\b"
+        },
+        {
+          "name": "support.type.resource.hlsl",
+          "match": "\\b(Texture1D|Texture1DArray|Texture2D|Texture2DArray|Texture2DMS|Texture2DMSArray|Texture3D|TextureCube|TextureCubeArray|RWTexture1D|RWTexture1DArray|RWTexture2D|RWTexture2DArray|RWTexture3D|FeedbackTexture2D|FeedbackTexture2DArray|SubpassInput|SubpassInputMS|SamplerState|SamplerComparisonState|sampler|sampler1D|sampler2D|sampler3D|samplerCUBE|Buffer|RWBuffer|ByteAddressBuffer|RWByteAddressBuffer|StructuredBuffer|RWStructuredBuffer|AppendStructuredBuffer|ConsumeStructuredBuffer|ConstantBuffer|PointStream|LineStream|TriangleStream|InputPatch|OutputPatch|RayDesc|RayQuery|RaytracingAccelerationStructure|BuiltInTriangleIntersectionAttributes|vector|matrix)\\b"
+        }
+      ]
+    },
+    "unity-macros": {
+      "patterns": [
+        {
+          "name": "entity.name.function.preprocessor.unity.shaderlab",
+          "match": "\\b(CBUFFER_START|CBUFFER_END|TEXTURE2D(?:_X|_FLOAT|_HALF|_SHADOW|_X_FLOAT|_X_HALF|_X_UINT|_X_INT|_ARRAY|_ARRAY_SHADOW|_MS|_X_MS|_ARRAY_MS)?|TEXTURE3D|TEXTURECUBE(?:_SHADOW|_ARRAY)?|RW_TEXTURE(?:2D|2D_X|2D_ARRAY|3D)|SAMPLER(?:_CMP)?|SAMPLE_TEXTURE(?:2D|2D_LOD|2D_BIAS|2D_GRAD|2D_ARRAY|2D_ARRAY_LOD|2D_SHADOW|2D_X|2D_X_LOD|3D|3D_LOD|CUBE|CUBE_LOD|CUBE_BIAS)|LOAD_TEXTURE(?:2D|2D_LOD|2D_MS|2D_X|2D_X_LOD)|GATHER_(?:RED_|GREEN_|BLUE_|ALPHA_)?TEXTURE2D|TRANSFORM_TEX|ZERO_INITIALIZE|INITIALIZE_OUTPUT|REAL_IS_HALF|UNITY_[A-Z0-9_]+|SHADER_API_[A-Z0-9_]+)\\b"
+        }
       ]
     },
     "hlsl-keywords": {
       "patterns": [
-        { "name": "keyword.control.hlsl", "match": "\\b(struct|cbuffer|tbuffer|if|else|for|while|do|switch|case|default|return|break|continue|discard|in|out|inout|static|const|uniform|extern|inline|groupshared|precise|nointerpolation|centroid|linear|noperspective|sample|true|false)\\b" }
+        {
+          "name": "keyword.control.hlsl",
+          "match": "\\b(if|else|for|while|do|switch|case|default|return|break|continue|discard)\\b"
+        },
+        {
+          "name": "storage.modifier.hlsl",
+          "match": "\\b(struct|cbuffer|tbuffer|typedef|namespace|class|interface|in|out|inout|static|const|uniform|extern|inline|groupshared|precise|nointerpolation|centroid|linear|noperspective|sample|row_major|column_major|globallycoherent|volatile|snorm|unorm|packoffset|register)\\b"
+        },
+        {
+          "name": "constant.language.boolean.hlsl",
+          "match": "\\b(true|false)\\b"
+        }
+      ]
+    },
+    "hlsl-intrinsics": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.hlsl",
+          "match": "\\b(abs|acos|all|any|asfloat|asin|asint|asuint|atan|atan2|ceil|clamp|clip|cos|cosh|countbits|cross|ddx|ddx_coarse|ddx_fine|ddy|ddy_coarse|ddy_fine|degrees|determinant|distance|dot|exp|exp2|f16tof32|f32tof16|faceforward|firstbithigh|firstbitlow|floor|fma|fmod|frac|frexp|fwidth|isfinite|isinf|isnan|ldexp|length|lerp|lit|log|log10|log2|mad|max|min|modf|mul|normalize|pow|radians|rcp|reflect|refract|reversebits|round|rsqrt|saturate|sign|sin|sincos|sinh|smoothstep|sqrt|step|tan|tanh|tex2D|tex2Dlod|tex2Dgrad|tex2Dproj|tex3D|texCUBE|transpose|trunc|AllMemoryBarrier|AllMemoryBarrierWithGroupSync|DeviceMemoryBarrier|DeviceMemoryBarrierWithGroupSync|GroupMemoryBarrier|GroupMemoryBarrierWithGroupSync|InterlockedAdd|InterlockedAnd|InterlockedCompareExchange|InterlockedCompareStore|InterlockedExchange|InterlockedMax|InterlockedMin|InterlockedOr|InterlockedXor|TraceRay|ReportHit|CallShader|IgnoreHit|AcceptHitAndEndSearch|WaveIsFirstLane|WaveGetLaneIndex|WaveGetLaneCount|WaveActiveAllTrue|WaveActiveAnyTrue|WaveActiveSum|WaveReadLaneFirst)\\b(?=\\s*\\()"
+        }
+      ]
+    },
+    "function-calls": {
+      "patterns": [
+        {
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+          "captures": {
+            "1": { "name": "entity.name.function.hlsl" }
+          }
+        }
       ]
     },
     "numbers": {

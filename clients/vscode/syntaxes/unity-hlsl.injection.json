@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "scopeName": "unity.hlsl.injection",
+  "injectionSelector": "L:source.hlsl -comment -string",
+  "patterns": [
+    {
+      "name": "storage.type.unity.hlsl",
+      "match": "\\b(fixed|real)([1-4](x[1-4])?)?\\b"
+    },
+    {
+      "name": "entity.name.function.preprocessor.unity.hlsl",
+      "match": "\\b(CBUFFER_START|CBUFFER_END|TEXTURE2D(?:_X|_FLOAT|_HALF|_SHADOW|_X_FLOAT|_X_HALF|_X_UINT|_X_INT|_ARRAY|_ARRAY_SHADOW|_MS|_X_MS|_ARRAY_MS)?|TEXTURE3D|TEXTURECUBE(?:_SHADOW|_ARRAY)?|RW_TEXTURE(?:2D|2D_X|2D_ARRAY|3D)|SAMPLER(?:_CMP)?|SAMPLE_TEXTURE(?:2D|2D_LOD|2D_BIAS|2D_GRAD|2D_ARRAY|2D_ARRAY_LOD|2D_SHADOW|2D_X|2D_X_LOD|3D|3D_LOD|CUBE|CUBE_LOD|CUBE_BIAS)|LOAD_TEXTURE(?:2D|2D_LOD|2D_MS|2D_X|2D_X_LOD)|GATHER_(?:RED_|GREEN_|BLUE_|ALPHA_)?TEXTURE2D|TRANSFORM_TEX|ZERO_INITIALIZE|INITIALIZE_OUTPUT|REAL_IS_HALF|UNITY_[A-Z0-9_]+|SHADER_API_[A-Z0-9_]+)\\b"
+    }
+  ]
+}
