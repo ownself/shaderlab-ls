@@ -62,7 +62,9 @@
           "type.defaultLibrary": ["storage.type.hlsl"],
           "function.defaultLibrary": ["support.function.builtin.hlsl"],
           "variable.readonly": ["variable.other.constant.hlsl"],
-          "macro.defaultLibrary": ["entity.name.function.preprocessor.unity.shaderlab"]
+          "macro": ["entity.name.function.preprocessor.shaderlab"],
+          "macro.defaultLibrary": ["entity.name.function.preprocessor.unity.shaderlab"],
+          "modifier": ["variable.parameter.semantic.hlsl"]
         }
       },
       {
@@ -71,7 +73,9 @@
           "type.defaultLibrary": ["storage.type.hlsl"],
           "function.defaultLibrary": ["support.function.builtin.hlsl"],
           "variable.readonly": ["variable.other.constant.hlsl"],
-          "macro.defaultLibrary": ["entity.name.function.preprocessor.unity.hlsl"]
+          "macro": ["entity.name.function.preprocessor.hlsl"],
+          "macro.defaultLibrary": ["entity.name.function.preprocessor.unity.hlsl"],
+          "modifier": ["variable.parameter.semantic.hlsl"]
         }
       },
       {
@@ -80,7 +84,9 @@
           "type.defaultLibrary": ["storage.type.unity"],
           "function.defaultLibrary": ["support.function.any-method.unity"],
           "variable.readonly": ["support.variable.input.unity"],
-          "macro.defaultLibrary": ["entity.name.function.preprocessor.unity"]
+          "macro": ["entity.name.function.preprocessor.unity"],
+          "macro.defaultLibrary": ["entity.name.function.preprocessor.unity"],
+          "modifier": ["variable.parameter.semantic.unity"]
         }
       }
     ],

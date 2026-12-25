@@ -81,11 +81,11 @@
       "patterns": [
         {
           "name": "keyword.control.block.shaderlab",
-          "match": "\\b(Shader|Properties|SubShader|Pass|GrabPass|UsePass|Tags|Stencil|Fallback|CustomEditor|CustomEditorForRenderPipeline|PackageRequirements|Dependency|Category|HLSLPROGRAM|HLSLINCLUDE|ENDHLSL|CGPROGRAM|CGINCLUDE|ENDCG|GLSLPROGRAM|GLSLINCLUDE|ENDGLSL)\\b"
+          "match": "\\b(Shader|Properties|SubShader|Subshader|Pass|GrabPass|UsePass|Tags|Stencil|Fallback|FallBack|CustomEditor|CustomEditorForRenderPipeline|PackageRequirements|Dependency|Category|HLSLPROGRAM|HLSLINCLUDE|ENDHLSL|CGPROGRAM|CGINCLUDE|ENDCG|GLSLPROGRAM|GLSLINCLUDE|ENDGLSL)\\b"
         },
         {
           "name": "support.function.state.shaderlab",
-          "match": "\\b(Cull|ZWrite|ZTest|ZClip|Blend|BlendOp|ColorMask|Offset|AlphaToMask|LOD|Name|Ref|ReadMask|WriteMask|Comp|CompFront|CompBack|Fail|ZFail|PassFront|PassBack|FailFront|FailBack|ZFailFront|ZFailBack|Lighting|AlphaTest|Conservative|BindChannels|Fog|Material|SetTexture|SeparateSpecular)\\b"
+          "match": "\\b(Cull|ZWrite|ZTest|Ztest|ZClip|Blend|BlendOp|ColorMask|Colormask|Offset|AlphaToMask|LOD|Name|Ref|ReadMask|WriteMask|Comp|CompFront|CompBack|Fail|ZFail|PassFront|PassBack|FailFront|FailBack|ZFailFront|ZFailBack|Lighting|AlphaTest|Alphatest|Conservative|BindChannels|Fog|Material|SetTexture|SeparateSpecular)\\b"
         },
         {
           "name": "support.type.property.shaderlab",
@@ -93,7 +93,7 @@
         },
         {
           "name": "constant.language.state.shaderlab",
-          "match": "\\b(Off|On|Front|Back|Always|Never|Less|LEqual|Equal|GEqual|Greater|NotEqual|Zero|One|DstColor|SrcColor|OneMinusDstColor|SrcAlpha|OneMinusSrcColor|DstAlpha|OneMinusDstAlpha|SrcAlphaSaturate|OneMinusSrcAlpha|Add|Sub|RevSub|Min|Max|Keep|Replace|IncrSat|DecrSat|Invert|IncrWrap|DecrWrap|RGBA|RGB)\\b"
+          "match": "\\b(Off|On|True|False|Front|Back|Always|Never|Less|LEqual|LEQual|Equal|GEqual|GEQual|Greater|NotEqual|Zero|One|DstColor|SrcColor|OneMinusDstColor|SrcAlpha|OneMinusSrcColor|DstAlpha|OneMinusDstAlpha|SrcAlphaSaturate|OneMinusSrcAlpha|Add|Sub|RevSub|Min|Max|LogicalClear|LogicalSet|LogicalCopy|LogicalCopyInverted|LogicalNoop|LogicalInvert|LogicalAnd|LogicalNand|LogicalOr|LogicalNor|LogicalXor|LogicalEquiv|LogicalAndReverse|LogicalAndInverted|LogicalOrReverse|LogicalOrInverted|Multiply|Screen|Overlay|Darken|Lighten|ColorDodge|ColorBurn|HardLight|SoftLight|Difference|Exclusion|HSLHue|HSLSaturation|HSLColor|HSLLuminosity|Keep|Replace|IncrSat|DecrSat|Invert|IncrWrap|DecrWrap|RGBA|RGB)\\b"
         }
       ]
     },
