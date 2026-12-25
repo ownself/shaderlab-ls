@@ -133,6 +133,7 @@ git push origin v0.1.0-beta.1
   - `workspaceIndex`: `{ roots, excludedSubtrees, editableRoots, strategy: "onDemand" | "legacy" }`（默认 `"onDemand"`；未配置时 `textDocument/references` 仍默认提供单文档确定引用）
 - 自定义命令（`workspace/executeCommand`）：`shaderlab.rescanDependencies`、`shaderlab.referenceStatus`、`shaderlab.definitionStatus`、`shaderlab.environmentStatus`、`shaderlab.setAnalysisProfile`、`shaderlab.setAnalysisVariant`。
 - 仍遵守 Fail-Closed 原则：不猜测未选定的宏变体或重载；`UnsupportedSyntax` 保持 Warning 而非 Unity 编译错误；`LocalRename` 仅在通过假设快照全量重解析与重绑定等价证明时返回编辑，对函数体内嵌 `#ifdef`/跨文件符号保守拒绝。单次诊断发布上限 200 条；单文档上限 4 Mi UTF-16 单位。
+- 不直接支持 `.shadergraph` / `.shadersubgraph` 图形资产的文本编辑，边界说明与后续 Custom Function 联动方向见 [`docs/shadergraph-boundary.md`](docs/shadergraph-boundary.md)。
 
 ## 客户端与规划文档
 
